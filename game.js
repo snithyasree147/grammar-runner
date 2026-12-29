@@ -24,75 +24,74 @@
     TRACK_TOP + LANE_HEIGHT * 1.5, // Lane 1 (Bottom)
   ];
 
-  // Category colors for Level 2 grammar topics
+  // Category colors for Level 3 tense challenges
   const CATEGORY_COLORS = {
-    Noun: "#38bdf8",
-    Verb: "#4ade80",
-    Pronoun: "#c084fc",
-    Adjective: "#fbbf24",
+    Present: "#4ade80",
+    Past: "#38bdf8",
+    Future: "#f472b6",
   };
 
-  // Level 2 grammar sentence challenges (Nouns, Verbs, Pronouns, Adjectives)
+  // Level 3 advanced grammar tense challenges (Present, Past, Future)
   const GATE_PROMPTS = [
     {
-      category: "Noun",
-      title: "Choose the correct noun usage:",
-      correct: "Three children are reading.",
-      incorrect: "Three childs are reading.",
+      category: "Present",
+      title: "Choose the correct present tense:",
+      correct: "She writes a letter every week.",
+      incorrect: "She writing a letter every week.",
     },
     {
-      category: "Verb",
-      title: "Choose the correct verb form:",
-      correct: "She goes to school daily.",
-      incorrect: "She go to school daily.",
+      category: "Past",
+      title: "Choose the correct past tense:",
+      correct: "They went to the museum yesterday.",
+      incorrect: "They goed to the museum yesterday.",
     },
     {
-      category: "Pronoun",
-      title: "Choose the correct pronoun:",
-      correct: "Give the book to him.",
-      incorrect: "Give the book to he.",
+      category: "Future",
+      title: "Choose the correct future tense:",
+      correct: "We will travel next Monday.",
+      incorrect: "We will traveling next Monday.",
     },
     {
-      category: "Adjective",
-      title: "Choose the correct adjective:",
-      correct: "This is a taller tree.",
-      incorrect: "This is a more tall tree.",
+      category: "Present",
+      title: "Choose the correct present tense:",
+      correct: "He does not eat fast food.",
+      incorrect: "He do not eats fast food.",
     },
     {
-      category: "Noun",
-      title: "Choose the correct plural noun:",
-      correct: "The mice ran away fast.",
-      incorrect: "The mouses ran away fast.",
+      category: "Past",
+      title: "Choose the correct past tense:",
+      correct: "I bought a new book last night.",
+      incorrect: "I buyed a new book last night.",
     },
     {
-      category: "Verb",
-      title: "Choose the correct verb agreement:",
-      correct: "They are playing outside.",
-      incorrect: "They is playing outside.",
+      category: "Future",
+      title: "Choose the correct future tense:",
+      correct: "She is going to win the race.",
+      incorrect: "She is going to won the race.",
     },
     {
-      category: "Pronoun",
-      title: "Choose the correct pronoun:",
-      correct: "She and I finished first.",
-      incorrect: "Her and me finished first.",
+      category: "Present",
+      title: "Choose the correct present tense:",
+      correct: "The sun rises in the east.",
+      incorrect: "The sun rise in the east.",
     },
     {
-      category: "Adjective",
-      title: "Choose the correct adjective:",
-      correct: "That cake tastes better.",
-      incorrect: "That cake tastes more good.",
+      category: "Past",
+      title: "Choose the correct past tense:",
+      correct: "He had already finished dinner.",
+      incorrect: "He had already finish dinner.",
     },
     {
-      category: "Verb",
-      title: "Choose the correct past-tense verb:",
-      correct: "He wrote a short story.",
-      incorrect: "He writed a short story.",
+      category: "Future",
+      title: "Choose the correct future tense:",
+      correct: "They will have arrived by noon.",
+      incorrect: "They will have arrive by noon.",
     },
     {
-      category: "Adjective",
-      title: "Choose the correct adjective:",
-      correct: "Today is the coldest day.",
-      incorrect: "Today is the most cold day.",
+      category: "Past",
+      title: "Choose the correct past tense:",
+      correct: "We were studying when it rained.",
+      incorrect: "We was studying when it rained.",
     },
   ];
 
@@ -175,8 +174,8 @@
 
   // Two grammar gates (one per lane, randomized correct lane)
   const gatePair = {
-    x: WIDTH - 260,
-    width: 240,
+    x: WIDTH - 290,
+    width: 280,
     triggered: false,
     chosenLane: -1,
     prompt: GATE_PROMPTS[0],
@@ -723,7 +722,7 @@
 
       // Gate option sentence text
       ctx.fillStyle = "#ffffff";
-      ctx.font = "700 15px 'Segoe UI', system-ui, sans-serif";
+      ctx.font = "700 13.5px 'Segoe UI', system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(gate.label, x + w / 2, centerY);
@@ -927,7 +926,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#38bdf8";
     ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("LEVEL 2 · GRAMMAR CHALLENGE", WIDTH / 2, cy + 36);
+    ctx.fillText("LEVEL 3 · ADVANCED GRAMMAR", WIDTH / 2, cy + 36);
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
@@ -935,7 +934,7 @@
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("Practice Nouns, Verbs, Pronouns & Adjectives — pick the correct gate!", WIDTH / 2, cy + 114);
+    ctx.fillText("Master Present, Past & Future tense — pick the correct gate!", WIDTH / 2, cy + 114);
     ctx.fillText("↑ / ↓ or W / S  ·  Switch lanes (or click a lane)", WIDTH / 2, cy + 148);
     ctx.fillText("← / → or A / D  ·  Move left / right   |   Space  ·  Jump", WIDTH / 2, cy + 176);
     ctx.fillText("You have 60 seconds — +10 points for every correct gate!", WIDTH / 2, cy + 206);
@@ -1033,7 +1032,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#facc15";
     ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("★ LEVEL 2 COMPLETE ★", WIDTH / 2, cy + 36);
+    ctx.fillText("★ LEVEL 3 COMPLETE ★", WIDTH / 2, cy + 36);
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
