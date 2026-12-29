@@ -456,22 +456,61 @@
       state.invulnTime = Math.max(0, state.invulnTime - dt);
     }
 
-    // Spawn moving hazards along the track without blocking the gate directly
+    // Spawn combined hazard patterns (hurdles, cones, lane-changing sweepers, staggered pairs)
     state.hazardCooldown -= dt;
     const gateFarEnough = gatePair.x > WIDTH - 140 || gatePair.x + gatePair.width < WIDTH - 260;
     if (state.hazardCooldown <= 0 && gateFarEnough) {
-      const lane = Math.floor(Math.random() * LANES.length);
-      const type = Math.random() < 0.55 ? "hurdle" : "cone";
-      hazards.push({
-        x: WIDTH + 60,
-        lane,
-        type,
-        width: type === "hurdle" ? 28 : 26,
-        height: type === "hurdle" ? 30 : 24,
-        speed: state.speed + (type === "cone" ? 55 : 15),
-        hit: false,
-      });
-      state.hazardCooldown = 2.4 + Math.random() * 1.6;
+      const pattern = Math.random();
+      if (pattern < 0.32) {
+        // Lane-changing sweeper hazard
+        const startLane = Math.floor(Math.random() * LANES.length);
+        const dir = startLane === 0 ? 1 : startLane === 2 ? -1 : Math.random() < 0.5 ? -1 : 1;
+        hazards.push({
+          x: WIDTH + 60,
+          lane: startLane,
+          y: LANES[startLane],
+          targetLane: startLane + dir,
+          laneTimer: 0.75 + Math.random() * 0.45,
+          type: "sweeper",
+          width: 30,
+          height: 28,
+          speed: state.speed + 40,
+          hit: false,
+        });
+      } else if (pattern < 0.58) {
+        // Unexpected double-lane staggered pattern (always leaves 1 safe lane)
+        const safeLane = Math.floor(Math.random() * LANES.length);
+        let stagger = 0;
+        for (let lane = 0; lane < LANES.length; lane += 1) {
+          if (lane === safeLane) continue;
+          hazards.push({
+            x: WIDTH + 60 + stagger * 70,
+            lane,
+            y: LANES[lane],
+            type: stagger === 0 ? "hurdle" : "cone",
+            width: 28,
+            height: 28,
+            speed: state.speed + 25,
+            hit: false,
+          });
+          stagger += 1;
+        }
+      } else {
+        // Single moving hurdle or rolling cone
+        const lane = Math.floor(Math.random() * LANES.length);
+        const type = Math.random() < 0.55 ? "hurdle" : "cone";
+        hazards.push({
+          x: WIDTH + 60,
+          lane,
+          y: LANES[lane],
+          type,
+          width: type === "hurdle" ? 28 : 26,
+          height: type === "hurdle" ? 30 : 24,
+          speed: state.speed + (type === "cone" ? 55 : 15),
+          hit: false,
+        });
+      }
+      state.hazardCooldown = Math.max(1.5, 2.5 - (1 - state.timeLeft / ROUND_DURATION) * 0.7) + Math.random() * 1.1;
     }
 
     // Update & check collision for moving hazards
@@ -479,8 +518,21 @@
       const h = hazards[i];
       h.x -= h.speed * dt;
 
+      if (h.type === "sweeper") {
+        h.laneTimer -= dt;
+        if (h.laneTimer <= 0 && h.x > player.x + 80) {
+          h.lane = h.targetLane;
+          const nextDir = h.lane === 0 ? 1 : h.lane === 2 ? -1 : Math.random() < 0.5 ? -1 : 1;
+          h.targetLane = h.lane + nextDir;
+          h.laneTimer = 1.1;
+        }
+        h.y += (LANES[h.lane] - h.y) * Math.min(1, dt * 8);
+      } else {
+        h.y = LANES[h.lane];
+      }
+
       if (!h.hit && state.invulnTime <= 0) {
-        const sameLane = Math.abs(player.y - LANES[h.lane]) < 28;
+        const sameLane = Math.abs(player.y - h.y) < 28;
         const overlapX = Math.abs(player.x - h.x) < h.width * 0.5 + 16;
         const clearedByJump = player.jumpY < -28;
         if (sameLane && overlapX && !clearedByJump) {
@@ -764,7 +816,7 @@
 
   function drawHazards() {
     for (const h of hazards) {
-      const centerY = LANES[h.lane];
+      const centerY = typeof h.y === "number" ? h.y : LANES[h.lane];
       ctx.save();
       ctx.translate(h.x, centerY);
 
@@ -774,7 +826,24 @@
       ctx.ellipse(0, 30, 16, 5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (h.type === "hurdle") {
+      if (h.type === "sweeper") {
+        // Lane-changing rolling hazard bot
+        ctx.fillStyle = "#ec4899";
+        roundRect(ctx, -16, -4, 32, 26, 8);
+        ctx.fill();
+        ctx.strokeStyle = "#fdf2f8";
+        ctx.lineWidth = 2;
+        roundRect(ctx, -16, -4, 32, 26, 8);
+        ctx.stroke();
+        // Warning eye / direction stripe
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(-6, 9, 4, 0, Math.PI * 2);
+        ctx.arc(6, 9, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(-10, -1, 20, 4);
+      } else if (h.type === "hurdle") {
         // Track hurdle posts
         ctx.fillStyle = "#e2e8f0";
         ctx.fillRect(-14, 2, 5, 28);
