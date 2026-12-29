@@ -97,9 +97,10 @@
   ];
 
   const ROUND_DURATION = 60; // seconds
+  const QUESTION_TIME = 12; // per-question countdown seconds
   const BASE_SPEED = 220;
   const MAX_SPEED = 410;
-  const LEVEL_2_GOAL = 8; // number of grammar challenges to complete Level 2
+  const LEVEL_2_GOAL = 8; // number of grammar challenges to complete Level 3
 
   // Game state
   const state = {
@@ -109,6 +110,8 @@
     worldTime: 0,
     trackOffset: 0,
     timeLeft: ROUND_DURATION,
+    questionTimeLeft: QUESTION_TIME,
+    questionTimeMax: QUESTION_TIME,
     score: 0,
     bestScore: 0,
     streak: 0,
@@ -202,6 +205,10 @@
     gatePair.prompt = prompt;
     gatePair.triggered = false;
     gatePair.chosenLane = -1;
+    // Slightly tighten per-question countdown as round progresses
+    const progress = 1 - state.timeLeft / ROUND_DURATION;
+    state.questionTimeMax = Math.max(7, QUESTION_TIME - progress * 4);
+    state.questionTimeLeft = state.questionTimeMax;
 
     for (let lane = 0; lane < 3; lane += 1) {
       gatePair.gates[lane].label = options[lane].label;
@@ -340,6 +347,25 @@
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     hudTime.textContent = `${Math.ceil(state.timeLeft)}s`;
 
+    // Per-question countdown timer (only while gate hasn't been answered yet)
+    if (!gatePair.triggered) {
+      state.questionTimeLeft = Math.max(0, state.questionTimeLeft - dt);
+      if (state.questionTimeLeft <= 0) {
+        gatePair.triggered = true;
+        gatePair.chosenLane = -1;
+        state.streak = 0;
+        state.incorrectCount += 1;
+        state.score = Math.max(0, state.score - 5);
+        state.timeLeft = Math.max(0, state.timeLeft - 3);
+        state.flashColor = "#ef4444";
+        state.flashAlpha = 0.24;
+        hudScore.textContent = String(state.score);
+        hudStreak.textContent = String(state.streak);
+        hudTime.textContent = `${Math.ceil(state.timeLeft)}s`;
+        showFeedback("⏰ Time's Up! -5 pts · -3s", "#ef4444", player.x, player.y + player.jumpY - 58);
+      }
+    }
+
     // Gradually ramp running speed over the round + slight boost per gate passed
     const timeProgress = 1 - state.timeLeft / ROUND_DURATION;
     const targetSpeed = Math.min(
@@ -420,18 +446,25 @@
 
       const selectedGate = gatePair.gates[player.lane];
       if (selectedGate.isCorrect) {
-        state.score += 10;
+        const speedBonus = Math.ceil((state.questionTimeLeft / state.questionTimeMax) * 5);
+        const streakBonus = state.streak >= 1 ? 2 : 0;
+        const pointsEarned = 10 + speedBonus + streakBonus;
+        state.score += pointsEarned;
         state.streak += 1;
         state.correctCount += 1;
         state.flashColor = "#22c55e";
         state.flashAlpha = 0.22;
-        showFeedback("✓ Correct! +10", "#22c55e", player.x, player.y + player.jumpY - 58);
+        const bonusLabel = speedBonus > 0 ? ` (+${speedBonus} fast)` : "";
+        showFeedback(`✓ Correct! +${pointsEarned}${bonusLabel}`, "#22c55e", player.x, player.y + player.jumpY - 58);
       } else {
         state.streak = 0;
         state.incorrectCount += 1;
+        state.score = Math.max(0, state.score - 5);
+        state.timeLeft = Math.max(0, state.timeLeft - 3);
         state.flashColor = "#ef4444";
-        state.flashAlpha = 0.22;
-        showFeedback("✗ Incorrect!", "#ef4444", player.x, player.y + player.jumpY - 58);
+        state.flashAlpha = 0.24;
+        hudTime.textContent = `${Math.ceil(state.timeLeft)}s`;
+        showFeedback("✗ Incorrect! -5 pts · -3s", "#ef4444", player.x, player.y + player.jumpY - 58);
       }
 
       hudScore.textContent = String(state.score);
@@ -730,7 +763,21 @@
     ctx.font = "600 18px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(gatePair.prompt.title, bx + 108 + (bannerW - 120) / 2, by + bannerH / 2 + 1);
+    ctx.fillText(gatePair.prompt.title, bx + 108 + (bannerW - 120) / 2, by + bannerH / 2 - 2);
+
+    // Per-question countdown bar along bottom of prompt banner
+    const ratio = Math.max(0, Math.min(1, state.questionTimeLeft / state.questionTimeMax));
+    const barX = bx + 14;
+    const barY = by + bannerH - 8;
+    const barW = bannerW - 28;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    roundRect(ctx, barX, barY, barW, 4, 2);
+    ctx.fill();
+    ctx.fillStyle = ratio > 0.5 ? "#4ade80" : ratio > 0.25 ? "#fbbf24" : "#ef4444";
+    if (ratio > 0) {
+      roundRect(ctx, barX, barY, barW * ratio, 4, 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
