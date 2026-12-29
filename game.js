@@ -25,16 +25,65 @@
     TRACK_TOP + LANE_HEIGHT * 2.5, // Lane 2 (Bottom)
   ];
 
-  // Category colors for Level 4 expert grammar topics
+  // Category colors for Level 5 Final Grammar Examination (all topics)
   const CATEGORY_COLORS = {
+    Noun: "#38bdf8",
+    Verb: "#4ade80",
+    Pronoun: "#c084fc",
+    Adjective: "#fbbf24",
+    Present: "#4ade80",
+    Past: "#38bdf8",
+    Future: "#f472b6",
     Agreement: "#38bdf8",
     Conjunction: "#4ade80",
     Preposition: "#c084fc",
     Correction: "#fbbf24",
   };
 
-  // Level 4 expert grammar challenges (3 options: 1 correct, 2 distractors)
+  // Level 5 Final Grammar Examination — mixed questions from Levels 1–4
   const GATE_PROMPTS = [
+    {
+      category: "Noun",
+      title: "Choose the correct plural noun:",
+      correct: "Three children are reading.",
+      distractors: ["Three childs are reading.", "Three child are reading."],
+    },
+    {
+      category: "Verb",
+      title: "Choose the correct verb form:",
+      correct: "She goes to school daily.",
+      distractors: ["She go to school daily.", "She going to school daily."],
+    },
+    {
+      category: "Pronoun",
+      title: "Choose the correct pronoun:",
+      correct: "She and I finished first.",
+      distractors: ["Her and me finished first.", "She and me finished first."],
+    },
+    {
+      category: "Adjective",
+      title: "Choose the correct adjective:",
+      correct: "That cake tastes better.",
+      distractors: ["That cake tastes more good.", "That cake tastes bestest."],
+    },
+    {
+      category: "Present",
+      title: "Choose the correct present tense:",
+      correct: "The sun rises in the east.",
+      distractors: ["The sun rise in the east.", "The sun risen in the east."],
+    },
+    {
+      category: "Past",
+      title: "Choose the correct past tense:",
+      correct: "They went to the museum.",
+      distractors: ["They goed to the museum.", "They gone to the museum."],
+    },
+    {
+      category: "Future",
+      title: "Choose the correct future tense:",
+      correct: "We will travel next Monday.",
+      distractors: ["We will traveling next Monday.", "We will travels next Monday."],
+    },
     {
       category: "Agreement",
       title: "Choose the correct subject-verb agreement:",
@@ -56,8 +105,8 @@
     {
       category: "Correction",
       title: "Choose the corrected sentence:",
-      correct: "He didn't know the answer.",
-      distractors: ["He didn't knew the answer.", "He don't knew the answer."],
+      correct: "Between you and me, it works.",
+      distractors: ["Between you and I, it works.", "Between your and me, it works."],
     },
     {
       category: "Agreement",
@@ -65,43 +114,13 @@
       correct: "The list of items is ready.",
       distractors: ["The list of items are ready.", "The list of item were ready."],
     },
-    {
-      category: "Conjunction",
-      title: "Choose the correct conjunction:",
-      correct: "Though tired, she kept running.",
-      distractors: ["Because tired, she kept running.", "Unless tired, she kept running."],
-    },
-    {
-      category: "Preposition",
-      title: "Choose the correct preposition:",
-      correct: "We arrived at the station early.",
-      distractors: ["We arrived to the station early.", "We arrived in the station early."],
-    },
-    {
-      category: "Correction",
-      title: "Choose the corrected sentence:",
-      correct: "Between you and me, it works.",
-      distractors: ["Between you and I, it works.", "Between your and me, it works."],
-    },
-    {
-      category: "Agreement",
-      title: "Choose the correct subject-verb agreement:",
-      correct: "Each of the players has a badge.",
-      distractors: ["Each of the players have a badge.", "Each of the player have a badge."],
-    },
-    {
-      category: "Preposition",
-      title: "Choose the correct preposition:",
-      correct: "He insisted on paying the bill.",
-      distractors: ["He insisted in paying the bill.", "He insisted at paying the bill."],
-    },
   ];
 
   const ROUND_DURATION = 60; // seconds
   const QUESTION_TIME = 9; // tight high-speed per-question countdown
   const BASE_SPEED = 275;
   const MAX_SPEED = 500;
-  const LEVEL_2_GOAL = 10; // number of grammar challenges to complete Level 4
+  const LEVEL_2_GOAL = 12; // number of mixed exam challenges to complete Level 5
 
   // Game state
   const state = {
@@ -502,7 +521,7 @@
         const timeBonus = Math.ceil(state.timeLeft);
         state.score += timeBonus;
         state.bestScore = Math.max(state.bestScore, state.score);
-      localStorage.setItem("grammarRunnerBest", String(state.bestScore));
+        localStorage.setItem("grammarRunnerBest", String(state.bestScore));
         hudScore.textContent = String(state.score);
         hudAction.textContent = "Complete!";
         state.mode = "complete";
@@ -1085,7 +1104,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#38bdf8";
     ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("LEVEL 4 · EXPERT GRAMMAR RUNNER", WIDTH / 2, cy + 36);
+    ctx.fillText("LEVEL 5 · FINAL GRAMMAR MASTER", WIDTH / 2, cy + 36);
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
@@ -1093,7 +1112,7 @@
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("Master Agreement, Conjunctions, Prepositions & Corrections!", WIDTH / 2, cy + 114);
+    ctx.fillText("Final Exam: Mixed questions from every previous level!", WIDTH / 2, cy + 114);
     ctx.fillText("↑ / ↓ or W / S  ·  Switch lanes (or click a lane)", WIDTH / 2, cy + 148);
     ctx.fillText("← / → or A / D  ·  Move left / right   |   Space  ·  Jump", WIDTH / 2, cy + 176);
     ctx.fillText("You have 60 seconds — +10 points for every correct gate!", WIDTH / 2, cy + 206);
@@ -1193,7 +1212,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#facc15";
     ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("★ LEVEL 4 COMPLETE ★", WIDTH / 2, cy + 36);
+    ctx.fillText("★ GRAMMAR MASTER COMPLETE ★", WIDTH / 2, cy + 36);
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
