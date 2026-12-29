@@ -4,6 +4,7 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const hudTime = document.getElementById("hud-time");
   const hudScore = document.getElementById("hud-score");
   const hudStreak = document.getElementById("hud-streak");
   const hudAction = document.getElementById("hud-action");
@@ -54,17 +55,26 @@
     },
   ];
 
+  const ROUND_DURATION = 60; // seconds
+
   // Game state
   const state = {
+    mode: "tutorial", // "tutorial" | "playing" | "gameover"
     paused: false,
     speed: 220, // pixels per second
     worldTime: 0,
     trackOffset: 0,
+    timeLeft: ROUND_DURATION,
     score: 0,
+    bestScore: 0,
     streak: 0,
+    correctCount: 0,
+    incorrectCount: 0,
     gatesPassed: 0,
     promptIndex: 0,
     lastTimestamp: 0,
+    flashAlpha: 0,
+    flashColor: "#22c55e",
     feedback: null, // { text, color, x, y, life, maxLife }
   };
 
@@ -157,8 +167,34 @@
 
   populateGatePair(GATE_PROMPTS[0]);
 
+  function startGame() {
+    state.mode = "playing";
+    state.paused = false;
+    state.timeLeft = ROUND_DURATION;
+    state.score = 0;
+    state.streak = 0;
+    state.correctCount = 0;
+    state.incorrectCount = 0;
+    state.gatesPassed = 0;
+    state.promptIndex = 0;
+    state.feedback = null;
+    state.flashAlpha = 0;
+    player.x = 165;
+    player.vx = 0;
+    player.jumpY = 0;
+    player.jumpVy = 0;
+    player.isGrounded = true;
+    setLane(0);
+    gatePair.x = WIDTH - 200;
+    populateGatePair(GATE_PROMPTS[0]);
+    hudTime.textContent = `${ROUND_DURATION}s`;
+    hudScore.textContent = "0";
+    hudStreak.textContent = "0";
+    hudAction.textContent = "Running";
+  }
+
   function triggerJump() {
-    if (!player.isGrounded || state.paused) return;
+    if (state.mode !== "playing" || !player.isGrounded || state.paused) return;
     player.isGrounded = false;
     player.jumpVy = -player.jumpForce;
     player.squash = 1.18;
@@ -168,6 +204,14 @@
   // Input handling
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
+    if (state.mode === "tutorial" || state.mode === "gameover") {
+      if (key === "enter" || key === " ") {
+        event.preventDefault();
+        startGame();
+      }
+      return;
+    }
+
     if (key === "arrowleft" || key === "a") {
       event.preventDefault();
       keys.left = true;
@@ -204,6 +248,10 @@
   });
 
   canvas.addEventListener("pointerdown", (event) => {
+    if (state.mode === "tutorial" || state.mode === "gameover") {
+      startGame();
+      return;
+    }
     const rect = canvas.getBoundingClientRect();
     const scaleY = HEIGHT / rect.height;
     const clickY = (event.clientY - rect.top) * scaleY;
@@ -216,7 +264,17 @@
 
   // Update simulation
   function update(dt) {
-    if (state.paused) return;
+    if (state.mode !== "playing" || state.paused) return;
+
+    // Countdown timer
+    state.timeLeft = Math.max(0, state.timeLeft - dt);
+    hudTime.textContent = `${Math.ceil(state.timeLeft)}s`;
+    if (state.timeLeft <= 0) {
+      state.mode = "gameover";
+      state.bestScore = Math.max(state.bestScore, state.score);
+      hudAction.textContent = "Finished";
+      return;
+    }
 
     state.worldTime += dt;
     state.trackOffset = (state.trackOffset + state.speed * dt) % 120;
@@ -284,14 +342,24 @@
       if (selectedGate.isCorrect) {
         state.score += 10;
         state.streak += 1;
+        state.correctCount += 1;
+        state.flashColor = "#22c55e";
+        state.flashAlpha = 0.22;
         showFeedback("✓ Correct! +10", "#22c55e", player.x, player.y + player.jumpY - 58);
       } else {
         state.streak = 0;
+        state.incorrectCount += 1;
+        state.flashColor = "#ef4444";
+        state.flashAlpha = 0.22;
         showFeedback("✗ Incorrect!", "#ef4444", player.x, player.y + player.jumpY - 58);
       }
 
       hudScore.textContent = String(state.score);
       hudStreak.textContent = String(state.streak);
+    }
+
+    if (state.flashAlpha > 0) {
+      state.flashAlpha = Math.max(0, state.flashAlpha - dt * 0.85);
     }
 
     if (state.feedback) {
@@ -633,6 +701,118 @@
     ctx.restore();
   }
 
+  function drawFlash() {
+    if (state.flashAlpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = state.flashAlpha;
+    ctx.fillStyle = state.flashColor;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.restore();
+  }
+
+  function drawTutorialOverlay() {
+    if (state.mode !== "tutorial") return;
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const cardW = 540;
+    const cardH = 290;
+    const cx = (WIDTH - cardW) / 2;
+    const cy = (HEIGHT - cardH) / 2;
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+    roundRect(ctx, cx, cy, cardW, cardH, 18);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 2;
+    roundRect(ctx, cx, cy, cardW, cardH, 18);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("LEVEL 1 · BASIC GRAMMAR TRAINING", WIDTH / 2, cy + 36);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Grammar Runner", WIDTH / 2, cy + 72);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Run through the gate with the grammatically correct sentence!", WIDTH / 2, cy + 114);
+    ctx.fillText("↑ / ↓ or W / S  ·  Switch lanes (or click a lane)", WIDTH / 2, cy + 148);
+    ctx.fillText("← / → or A / D  ·  Move left / right   |   Space  ·  Jump", WIDTH / 2, cy + 176);
+    ctx.fillText("You have 60 seconds — +10 points for every correct gate!", WIDTH / 2, cy + 206);
+
+    // Start button
+    const btnW = 200;
+    const btnH = 44;
+    const bx = (WIDTH - btnW) / 2;
+    const by = cy + 232;
+    ctx.fillStyle = "#0ea5e9";
+    roundRect(ctx, bx, by, btnW, btnH, 10);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Start (Enter / Click)", WIDTH / 2, by + btnH / 2 + 1);
+
+    ctx.restore();
+  }
+
+  function drawGameOverOverlay() {
+    if (state.mode !== "gameover") return;
+    const total = state.correctCount + state.incorrectCount;
+    const accuracy = total > 0 ? Math.round((state.correctCount / total) * 100) : 0;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.76)";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const cardW = 460;
+    const cardH = 290;
+    const cx = (WIDTH - cardW) / 2;
+    const cy = (HEIGHT - cardH) / 2;
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+    roundRect(ctx, cx, cy, cardW, cardH, 18);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(34, 197, 94, 0.55)";
+    ctx.lineWidth = 2;
+    roundRect(ctx, cx, cy, cardW, cardH, 18);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#4ade80";
+    ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("TIME'S UP!", WIDTH / 2, cy + 36);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`Final Score: ${state.score}`, WIDTH / 2, cy + 74);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "600 17px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`Correct: ${state.correctCount}   ·   Incorrect: ${state.incorrectCount}`, WIDTH / 2, cy + 124);
+    ctx.fillText(`Accuracy: ${accuracy}%`, WIDTH / 2, cy + 156);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillText(`Best Score: ${state.bestScore}`, WIDTH / 2, cy + 190);
+
+    // Play Again button
+    const btnW = 210;
+    const btnH = 44;
+    const bx = (WIDTH - btnW) / 2;
+    const by = cy + 224;
+    ctx.fillStyle = "#16a34a";
+    roundRect(ctx, bx, by, btnW, btnH, 10);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Play Again (Enter)", WIDTH / 2, by + btnH / 2 + 1);
+
+    ctx.restore();
+  }
+
   function drawPauseOverlay() {
     if (!state.paused) return;
     ctx.save();
@@ -670,7 +850,10 @@
     drawPromptBanner();
     drawGrammarGates();
     drawPlayer();
+    drawFlash();
     drawFeedback();
+    drawTutorialOverlay();
+    drawGameOverOverlay();
     drawPauseOverlay();
   }
 
