@@ -114,7 +114,7 @@
     questionTimeLeft: QUESTION_TIME,
     questionTimeMax: QUESTION_TIME,
     score: 0,
-    bestScore: 0,
+    bestScore: Number(localStorage.getItem("grammarRunnerBest") || 0),
     streak: 0,
     correctCount: 0,
     incorrectCount: 0,
@@ -389,6 +389,7 @@
     if (state.timeLeft <= 0) {
       state.mode = "gameover";
       state.bestScore = Math.max(state.bestScore, state.score);
+      localStorage.setItem("grammarRunnerBest", String(state.bestScore));
       hudAction.textContent = "Finished";
       return;
     }
@@ -501,6 +502,7 @@
         const timeBonus = Math.ceil(state.timeLeft);
         state.score += timeBonus;
         state.bestScore = Math.max(state.bestScore, state.score);
+      localStorage.setItem("grammarRunnerBest", String(state.bestScore));
         hudScore.textContent = String(state.score);
         hudAction.textContent = "Complete!";
         state.mode = "complete";
@@ -1115,6 +1117,7 @@
     if (state.mode !== "gameover") return;
     const total = state.correctCount + state.incorrectCount;
     const accuracy = total > 0 ? Math.round((state.correctCount / total) * 100) : 0;
+    const rank = accuracy >= 90 ? "S" : accuracy >= 75 ? "A" : accuracy >= 60 ? "B" : "C";
 
     ctx.save();
     ctx.fillStyle = "rgba(15, 23, 42, 0.76)";
@@ -1168,6 +1171,7 @@
     if (state.mode !== "complete") return;
     const total = state.correctCount + state.incorrectCount;
     const accuracy = total > 0 ? Math.round((state.correctCount / total) * 100) : 0;
+    const rank = accuracy >= 90 ? "S" : accuracy >= 75 ? "A" : accuracy >= 60 ? "B" : "C";
 
     ctx.save();
     ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
@@ -1193,7 +1197,7 @@
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(`Final Score: ${state.score}`, WIDTH / 2, cy + 76);
+    ctx.fillText(`Final Score: ${state.score}  (${rank}-Rank)`, WIDTH / 2, cy + 76);
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "600 17px 'Segoe UI', system-ui, sans-serif";
