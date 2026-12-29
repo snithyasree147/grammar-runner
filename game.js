@@ -1,0 +1,506 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const hudLane = document.getElementById("hud-lane");
+  const hudGates = document.getElementById("hud-gates");
+
+  const WIDTH = canvas.width;
+  const HEIGHT = canvas.height;
+
+  // Track geometry (two running lanes)
+  const TRACK_TOP = 310;
+  const TRACK_HEIGHT = 180;
+  const LANE_HEIGHT = TRACK_HEIGHT / 2;
+  const LANES = [
+    TRACK_TOP + LANE_HEIGHT * 0.5, // Lane 0 (Top)
+    TRACK_TOP + LANE_HEIGHT * 1.5, // Lane 1 (Bottom)
+  ];
+
+  // Sample Level 1 prompt pairs for the two grammar gates
+  const GATE_PROMPTS = [
+    { sentence: "She ___ to school every day.", options: ["goes", "go"] },
+    { sentence: "They ___ playing in the park.", options: ["are", "is"] },
+    { sentence: "I ___ a new notebook.", options: ["have", "has"] },
+    { sentence: "The cat ___ on the sofa.", options: ["sleeps", "sleep"] },
+  ];
+
+  // Game state
+  const state = {
+    paused: false,
+    speed: 240, // pixels per second
+    worldTime: 0,
+    trackOffset: 0,
+    gatesPassed: 0,
+    promptIndex: 0,
+    lastTimestamp: 0,
+  };
+
+  // Player sprite state
+  const player = {
+    x: 165,
+    lane: 0,
+    y: LANES[0],
+    targetY: LANES[0],
+    runCycle: 0,
+    width: 44,
+    height: 66,
+  };
+
+  // Parallax background elements
+  const clouds = [
+    { x: 110, y: 68, scale: 1.0, speed: 18 },
+    { x: 390, y: 48, scale: 0.78, speed: 12 },
+    { x: 670, y: 82, scale: 1.15, speed: 22 },
+    { x: 910, y: 55, scale: 0.85, speed: 15 },
+  ];
+
+  const trees = [
+    { x: 90, scale: 1.0 },
+    { x: 240, scale: 0.85 },
+    { x: 430, scale: 1.1 },
+    { x: 610, scale: 0.9 },
+    { x: 780, scale: 1.05 },
+    { x: 940, scale: 0.8 },
+  ];
+
+  // Two grammar gates (one per lane)
+  const gatePair = {
+    x: WIDTH - 200,
+    width: 78,
+    triggered: false,
+    prompt: GATE_PROMPTS[0],
+    gates: [
+      { lane: 0, label: GATE_PROMPTS[0].options[0], color: "#0ea5e9", accent: "#38bdf8" },
+      { lane: 1, label: GATE_PROMPTS[0].options[1], color: "#8b5cf6", accent: "#a78bfa" },
+    ],
+  };
+
+  function resetGatePair() {
+    state.promptIndex = (state.promptIndex + 1) % GATE_PROMPTS.length;
+    const nextPrompt = GATE_PROMPTS[state.promptIndex];
+    gatePair.x = WIDTH + 120;
+    gatePair.triggered = false;
+    gatePair.prompt = nextPrompt;
+    gatePair.gates[0].label = nextPrompt.options[0];
+    gatePair.gates[1].label = nextPrompt.options[1];
+  }
+
+  function setLane(laneIndex) {
+    const clamped = Math.max(0, Math.min(1, laneIndex));
+    player.lane = clamped;
+    player.targetY = LANES[clamped];
+    hudLane.textContent = clamped === 0 ? "Top" : "Bottom";
+  }
+
+  // Input handling
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if (key === "arrowup" || key === "w") {
+      event.preventDefault();
+      setLane(0);
+    } else if (key === "arrowdown" || key === "s") {
+      event.preventDefault();
+      setLane(1);
+    } else if (key === " ") {
+      event.preventDefault();
+      state.paused = !state.paused;
+    }
+  });
+
+  canvas.addEventListener("pointerdown", (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleY = HEIGHT / rect.height;
+    const clickY = (event.clientY - rect.top) * scaleY;
+    if (clickY >= TRACK_TOP && clickY <= TRACK_TOP + TRACK_HEIGHT) {
+      setLane(clickY < TRACK_TOP + LANE_HEIGHT ? 0 : 1);
+    } else {
+      setLane(player.lane === 0 ? 1 : 0);
+    }
+  });
+
+  // Update simulation
+  function update(dt) {
+    if (state.paused) return;
+
+    state.worldTime += dt;
+    state.trackOffset = (state.trackOffset + state.speed * dt) % 120;
+
+    // Smooth lane transition
+    player.y += (player.targetY - player.y) * Math.min(1, dt * 14);
+    player.runCycle += dt * 13;
+
+    // Move clouds
+    for (const cloud of clouds) {
+      cloud.x -= cloud.speed * dt;
+      if (cloud.x < -140) cloud.x = WIDTH + 120;
+    }
+
+    // Move distant trees
+    for (const tree of trees) {
+      tree.x -= state.speed * 0.35 * dt;
+      if (tree.x < -70) tree.x = WIDTH + 70;
+    }
+
+    // Move the two grammar gates toward the player
+    gatePair.x -= state.speed * dt;
+
+    if (!gatePair.triggered && gatePair.x <= player.x + 12) {
+      gatePair.triggered = true;
+      state.gatesPassed += 1;
+      hudGates.textContent = String(state.gatesPassed);
+    }
+
+    if (gatePair.x + gatePair.width < -60) {
+      resetGatePair();
+    }
+  }
+
+  // Drawing helpers
+  function drawBackground() {
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, TRACK_TOP);
+    sky.addColorStop(0, "#38bdf8");
+    sky.addColorStop(0.55, "#7dd3fc");
+    sky.addColorStop(1, "#e0f2fe");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, WIDTH, TRACK_TOP);
+
+    // Sun
+    ctx.save();
+    ctx.fillStyle = "rgba(253, 224, 71, 0.25)";
+    ctx.beginPath();
+    ctx.arc(825, 86, 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.arc(825, 86, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Clouds
+    for (const cloud of clouds) {
+      drawCloud(cloud.x, cloud.y, cloud.scale);
+    }
+
+    // Distant hills
+    ctx.fillStyle = "#86efac";
+    ctx.beginPath();
+    ctx.moveTo(0, TRACK_TOP);
+    ctx.quadraticCurveTo(180, 175, 380, 240);
+    ctx.quadraticCurveTo(600, 165, 820, 235);
+    ctx.quadraticCurveTo(910, 210, WIDTH, 230);
+    ctx.lineTo(WIDTH, TRACK_TOP);
+    ctx.closePath();
+    ctx.fill();
+
+    // Foreground rolling hill
+    ctx.fillStyle = "#4ade80";
+    ctx.beginPath();
+    ctx.moveTo(0, TRACK_TOP);
+    ctx.quadraticCurveTo(260, 220, 520, 265);
+    ctx.quadraticCurveTo(740, 225, WIDTH, 255);
+    ctx.lineTo(WIDTH, TRACK_TOP);
+    ctx.closePath();
+    ctx.fill();
+
+    // Trees
+    for (const tree of trees) {
+      drawTree(tree.x, TRACK_TOP - 8, tree.scale);
+    }
+
+    // Trackside grass strip
+    ctx.fillStyle = "#16a34a";
+    ctx.fillRect(0, TRACK_TOP - 14, WIDTH, 14);
+
+    // Ground below track
+    ctx.fillStyle = "#15803d";
+    ctx.fillRect(0, TRACK_TOP + TRACK_HEIGHT, WIDTH, HEIGHT - (TRACK_TOP + TRACK_HEIGHT));
+  }
+
+  function drawCloud(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.arc(24, -10, 28, 0, Math.PI * 2);
+    ctx.arc(54, -2, 22, 0, Math.PI * 2);
+    ctx.arc(28, 8, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTree(x, baseY, scale) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale, scale);
+    // Trunk
+    ctx.fillStyle = "#78350f";
+    ctx.fillRect(-5, -34, 10, 34);
+    // Foliage
+    ctx.fillStyle = "#15803d";
+    ctx.beginPath();
+    ctx.arc(0, -48, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.arc(-6, -54, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawRunningTrack() {
+    // Track surface (terracotta athletic track)
+    const trackGrad = ctx.createLinearGradient(0, TRACK_TOP, 0, TRACK_TOP + TRACK_HEIGHT);
+    trackGrad.addColorStop(0, "#c2410c");
+    trackGrad.addColorStop(0.5, "#ea580c");
+    trackGrad.addColorStop(1, "#c2410c");
+    ctx.fillStyle = trackGrad;
+    ctx.fillRect(0, TRACK_TOP, WIDTH, TRACK_HEIGHT);
+
+    // Subtle track border curbs
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, TRACK_TOP, WIDTH, 6);
+    ctx.fillRect(0, TRACK_TOP + TRACK_HEIGHT - 6, WIDTH, 6);
+
+    // Center dashed lane divider
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([42, 34]);
+    ctx.lineDashOffset = state.trackOffset;
+    ctx.beginPath();
+    ctx.moveTo(0, TRACK_TOP + LANE_HEIGHT);
+    ctx.lineTo(WIDTH, TRACK_TOP + LANE_HEIGHT);
+    ctx.stroke();
+    ctx.restore();
+
+    // Moving lane hash marks for speed feel
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    for (let x = -state.trackOffset; x < WIDTH; x += 120) {
+      ctx.fillRect(x, TRACK_TOP + 12, 16, 4);
+      ctx.fillRect(x + 60, TRACK_TOP + TRACK_HEIGHT - 16, 16, 4);
+    }
+  }
+
+  function drawPromptBanner() {
+    const bannerW = 480;
+    const bannerH = 44;
+    const bx = (WIDTH - bannerW) / 2;
+    const by = 22;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+    roundRect(ctx, bx, by, bannerW, bannerH, 12);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(248, 250, 252, 0.25)";
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, bx, by, bannerW, bannerH, 12);
+    ctx.stroke();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "600 18px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(gatePair.prompt.sentence, WIDTH / 2, by + bannerH / 2 + 1);
+    ctx.restore();
+  }
+
+  function drawGrammarGates() {
+    for (const gate of gatePair.gates) {
+      const centerY = LANES[gate.lane];
+      const topY = centerY - LANE_HEIGHT * 0.42;
+      const gateH = LANE_HEIGHT * 0.84;
+      const x = gatePair.x;
+      const w = gatePair.width;
+
+      ctx.save();
+
+      // Gate ground shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, centerY + 34, w * 0.45, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Back post
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(x + w - 10, topY, 10, gateH);
+
+      // Gate archway panel
+      const panelGrad = ctx.createLinearGradient(x, topY, x + w, topY + gateH);
+      panelGrad.addColorStop(0, gate.accent);
+      panelGrad.addColorStop(1, gate.color);
+      ctx.fillStyle = panelGrad;
+      ctx.globalAlpha = gatePair.triggered && player.lane === gate.lane ? 0.45 : 0.92;
+      roundRect(ctx, x + 8, topY + 6, w - 18, gateH - 12, 10);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // White border on gate panel
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, x + 8, topY + 6, w - 18, gateH - 12, 10);
+      ctx.stroke();
+
+      // Front post
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(x, topY - 4, 10, gateH + 8);
+
+      // Gate option text
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 18px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(gate.label, x + w / 2, centerY);
+
+      ctx.restore();
+    }
+  }
+
+  function drawPlayer() {
+    const x = player.x;
+    const y = player.y;
+    const swing = Math.sin(player.runCycle);
+    const bob = Math.abs(Math.cos(player.runCycle)) * 4;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, 30, 20 - bob * 0.6, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Character body centered vertically with running bob
+    ctx.translate(0, -bob);
+
+    // Back arm
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(-swing * 16, 8);
+    ctx.stroke();
+
+    // Back leg
+    ctx.strokeStyle = "#1e3a8a";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(-2, 12);
+    ctx.lineTo(-swing * 18, 28);
+    ctx.stroke();
+
+    // Torso (jersey)
+    ctx.fillStyle = "#2563eb";
+    roundRect(ctx, -12, -16, 24, 30, 7);
+    ctx.fill();
+
+    // Jersey stripe
+    ctx.fillStyle = "#60a5fa";
+    ctx.fillRect(-12, -3, 24, 5);
+
+    // Head
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(2, -29, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair / headband
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(0, -33, 12, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(-11, -33, 24, 4);
+
+    // Eye
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(8, -28, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front leg
+    ctx.strokeStyle = "#1d4ed8";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(2, 12);
+    ctx.lineTo(swing * 18, 28);
+    ctx.stroke();
+
+    // Sneakers
+    ctx.fillStyle = "#f8fafc";
+    ctx.beginPath();
+    ctx.ellipse(swing * 18 + 3, 29, 6, 3.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-swing * 18 + 3, 29, 6, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front arm
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(2, -8);
+    ctx.lineTo(swing * 16, 8);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawPauseOverlay() {
+    if (!state.paused) return;
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "700 36px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("PAUSED", WIDTH / 2, HEIGHT / 2 - 12);
+    ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("Press Space to resume", WIDTH / 2, HEIGHT / 2 + 24);
+    ctx.restore();
+  }
+
+  function roundRect(context, x, y, width, height, radius) {
+    context.beginPath();
+    context.moveTo(x + radius, y);
+    context.lineTo(x + width - radius, y);
+    context.quadraticCurveTo(x + width, y, x + width, y + radius);
+    context.lineTo(x + width, y + height - radius);
+    context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    context.lineTo(x + radius, y + height);
+    context.quadraticCurveTo(x, y + height, x, y + height - radius);
+    context.lineTo(x, y + radius);
+    context.quadraticCurveTo(x, y, x + radius, y);
+    context.closePath();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    drawBackground();
+    drawRunningTrack();
+    drawPromptBanner();
+    drawGrammarGates();
+    drawPlayer();
+    drawPauseOverlay();
+  }
+
+  function loop(timestamp) {
+    if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+    const dt = Math.min(0.05, (timestamp - state.lastTimestamp) / 1000);
+    state.lastTimestamp = timestamp;
+
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
