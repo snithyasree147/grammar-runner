@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
 
   const hudLane = document.getElementById("hud-lane");
+  const hudAction = document.getElementById("hud-action");
   const hudGates = document.getElementById("hud-gates");
 
   const WIDTH = canvas.width;
@@ -38,15 +39,33 @@
     lastTimestamp: 0,
   };
 
-  // Player sprite state
+  // Player sprite state (smooth horizontal movement, lane switching, jumping)
   const player = {
     x: 165,
+    vx: 0,
+    minX: 90,
+    maxX: 620,
+    accel: 1800,
+    maxSpeed: 310,
+    friction: 11,
     lane: 0,
     y: LANES[0],
     targetY: LANES[0],
+    jumpY: 0,
+    jumpVy: 0,
+    gravity: 1750,
+    jumpForce: 620,
+    isGrounded: true,
+    squash: 1,
     runCycle: 0,
     width: 44,
     height: 66,
+  };
+
+  // Input state for smooth held movement
+  const keys = {
+    left: false,
+    right: false,
   };
 
   // Parallax background elements
@@ -95,10 +114,24 @@
     hudLane.textContent = clamped === 0 ? "Top" : "Bottom";
   }
 
+  function triggerJump() {
+    if (!player.isGrounded || state.paused) return;
+    player.isGrounded = false;
+    player.jumpVy = -player.jumpForce;
+    player.squash = 1.18;
+    hudAction.textContent = "Jumping";
+  }
+
   // Input handling
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
-    if (key === "arrowup" || key === "w") {
+    if (key === "arrowleft" || key === "a") {
+      event.preventDefault();
+      keys.left = true;
+    } else if (key === "arrowright" || key === "d") {
+      event.preventDefault();
+      keys.right = true;
+    } else if (key === "arrowup" || key === "w") {
       event.preventDefault();
       setLane(0);
     } else if (key === "arrowdown" || key === "s") {
@@ -106,7 +139,24 @@
       setLane(1);
     } else if (key === " ") {
       event.preventDefault();
+      triggerJump();
+    } else if (key === "p") {
+      event.preventDefault();
       state.paused = !state.paused;
+      hudAction.textContent = state.paused
+        ? "Paused"
+        : player.isGrounded
+          ? "Running"
+          : "Jumping";
+    }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    const key = event.key.toLowerCase();
+    if (key === "arrowleft" || key === "a") {
+      keys.left = false;
+    } else if (key === "arrowright" || key === "d") {
+      keys.right = false;
     }
   });
 
@@ -128,9 +178,44 @@
     state.worldTime += dt;
     state.trackOffset = (state.trackOffset + state.speed * dt) % 120;
 
+    // Smooth horizontal movement (left-right positioning)
+    let moveDir = 0;
+    if (keys.left) moveDir -= 1;
+    if (keys.right) moveDir += 1;
+
+    if (moveDir !== 0) {
+      player.vx += moveDir * player.accel * dt;
+      player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
+    } else {
+      player.vx -= player.vx * Math.min(1, player.friction * dt);
+      if (Math.abs(player.vx) < 4) player.vx = 0;
+    }
+
+    player.x += player.vx * dt;
+    player.x = Math.max(player.minX, Math.min(player.maxX, player.x));
+
     // Smooth lane transition
     player.y += (player.targetY - player.y) * Math.min(1, dt * 14);
-    player.runCycle += dt * 13;
+
+    // Jump physics
+    if (!player.isGrounded) {
+      player.jumpVy += player.gravity * dt;
+      player.jumpY += player.jumpVy * dt;
+      if (player.jumpY >= 0) {
+        player.jumpY = 0;
+        player.jumpVy = 0;
+        player.isGrounded = true;
+        player.squash = 0.84;
+        hudAction.textContent = "Running";
+      }
+    }
+
+    // Smoothly relax squash/stretch back to 1
+    player.squash += (1 - player.squash) * Math.min(1, dt * 12);
+
+    // Adjust run animation speed slightly with horizontal velocity
+    const runSpeed = 13 + (player.vx / player.maxSpeed) * 4;
+    player.runCycle += dt * (player.isGrounded ? runSpeed : 4);
 
     // Move clouds
     for (const cloud of clouds) {
@@ -365,20 +450,25 @@
   function drawPlayer() {
     const x = player.x;
     const y = player.y;
-    const swing = Math.sin(player.runCycle);
-    const bob = Math.abs(Math.cos(player.runCycle)) * 4;
+    const swing = player.isGrounded ? Math.sin(player.runCycle) : 0.7;
+    const bob = player.isGrounded ? Math.abs(Math.cos(player.runCycle)) * 4 : 0;
+    const heightScale = Math.max(0.45, 1 + player.jumpY / 160);
+    const scaleY = player.squash;
+    const scaleX = 1 / Math.sqrt(scaleY);
 
     ctx.save();
     ctx.translate(x, y);
 
-    // Ground shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+    // Ground shadow stays on the track and shrinks while jumping
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.28 * heightScale})`;
     ctx.beginPath();
-    ctx.ellipse(0, 30, 20 - bob * 0.6, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 30, (20 - bob * 0.6) * heightScale, 6 * heightScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Character body centered vertically with running bob
-    ctx.translate(0, -bob);
+    // Character body moves up with jump and subtly tilts with horizontal speed
+    ctx.translate(0, -bob + player.jumpY);
+    ctx.rotate((player.vx / player.maxSpeed) * 0.14);
+    ctx.scale(scaleX, scaleY);
 
     // Back arm
     ctx.strokeStyle = "#f59e0b";
