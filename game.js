@@ -25,74 +25,75 @@
     TRACK_TOP + LANE_HEIGHT * 2.5, // Lane 2 (Bottom)
   ];
 
-  // Category colors for Level 3 tense challenges
+  // Category colors for Level 4 expert grammar topics
   const CATEGORY_COLORS = {
-    Present: "#4ade80",
-    Past: "#38bdf8",
-    Future: "#f472b6",
+    Agreement: "#38bdf8",
+    Conjunction: "#4ade80",
+    Preposition: "#c084fc",
+    Correction: "#fbbf24",
   };
 
-  // Level 3 advanced grammar tense challenges (3 options: 1 correct, 2 distractors)
+  // Level 4 expert grammar challenges (3 options: 1 correct, 2 distractors)
   const GATE_PROMPTS = [
     {
-      category: "Present",
-      title: "Choose the correct present tense:",
-      correct: "She writes a letter weekly.",
-      distractors: ["She writing a letter weekly.", "She write a letter weekly."],
+      category: "Agreement",
+      title: "Choose the correct subject-verb agreement:",
+      correct: "Neither student was late.",
+      distractors: ["Neither student were late.", "Neither students was late."],
     },
     {
-      category: "Past",
-      title: "Choose the correct past tense:",
-      correct: "They went to the museum.",
-      distractors: ["They goed to the museum.", "They gone to the museum."],
+      category: "Conjunction",
+      title: "Choose the correct conjunction:",
+      correct: "I stayed home because it rained.",
+      distractors: ["I stayed home although it rained.", "I stayed home but it rained."],
     },
     {
-      category: "Future",
-      title: "Choose the correct future tense:",
-      correct: "We will travel next Monday.",
-      distractors: ["We will traveling next Monday.", "We will travels next Monday."],
+      category: "Preposition",
+      title: "Choose the correct preposition:",
+      correct: "She is good at solving puzzles.",
+      distractors: ["She is good in solving puzzles.", "She is good on solving puzzles."],
     },
     {
-      category: "Present",
-      title: "Choose the correct present tense:",
-      correct: "He does not eat fast food.",
-      distractors: ["He do not eats fast food.", "He not eating fast food."],
+      category: "Correction",
+      title: "Choose the corrected sentence:",
+      correct: "He didn't know the answer.",
+      distractors: ["He didn't knew the answer.", "He don't knew the answer."],
     },
     {
-      category: "Past",
-      title: "Choose the correct past tense:",
-      correct: "I bought a new book.",
-      distractors: ["I buyed a new book.", "I buying a new book."],
+      category: "Agreement",
+      title: "Choose the correct subject-verb agreement:",
+      correct: "The list of items is ready.",
+      distractors: ["The list of items are ready.", "The list of item were ready."],
     },
     {
-      category: "Future",
-      title: "Choose the correct future tense:",
-      correct: "She is going to win.",
-      distractors: ["She is going to won.", "She going will win."],
+      category: "Conjunction",
+      title: "Choose the correct conjunction:",
+      correct: "Though tired, she kept running.",
+      distractors: ["Because tired, she kept running.", "Unless tired, she kept running."],
     },
     {
-      category: "Present",
-      title: "Choose the correct present tense:",
-      correct: "The sun rises in the east.",
-      distractors: ["The sun rise in the east.", "The sun risen in the east."],
+      category: "Preposition",
+      title: "Choose the correct preposition:",
+      correct: "We arrived at the station early.",
+      distractors: ["We arrived to the station early.", "We arrived in the station early."],
     },
     {
-      category: "Past",
-      title: "Choose the correct past tense:",
-      correct: "He had finished his dinner.",
-      distractors: ["He had finish his dinner.", "He have finished his dinner."],
+      category: "Correction",
+      title: "Choose the corrected sentence:",
+      correct: "Between you and me, it works.",
+      distractors: ["Between you and I, it works.", "Between your and me, it works."],
     },
     {
-      category: "Future",
-      title: "Choose the correct future tense:",
-      correct: "They will arrive by noon.",
-      distractors: ["They will arrived by noon.", "They arriving will by noon."],
+      category: "Agreement",
+      title: "Choose the correct subject-verb agreement:",
+      correct: "Each of the players has a badge.",
+      distractors: ["Each of the players have a badge.", "Each of the player have a badge."],
     },
     {
-      category: "Past",
-      title: "Choose the correct past tense:",
-      correct: "We were studying hard.",
-      distractors: ["We was studying hard.", "We are studying yesterday."],
+      category: "Preposition",
+      title: "Choose the correct preposition:",
+      correct: "He insisted on paying the bill.",
+      distractors: ["He insisted in paying the bill.", "He insisted at paying the bill."],
     },
   ];
 
@@ -1057,7 +1058,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#38bdf8";
     ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("LEVEL 3 · ADVANCED GRAMMAR", WIDTH / 2, cy + 36);
+    ctx.fillText("LEVEL 4 · EXPERT GRAMMAR RUNNER", WIDTH / 2, cy + 36);
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
@@ -1065,7 +1066,7 @@
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("Master Present, Past & Future tense — pick the correct gate!", WIDTH / 2, cy + 114);
+    ctx.fillText("Master Agreement, Conjunctions, Prepositions & Corrections!", WIDTH / 2, cy + 114);
     ctx.fillText("↑ / ↓ or W / S  ·  Switch lanes (or click a lane)", WIDTH / 2, cy + 148);
     ctx.fillText("← / → or A / D  ·  Move left / right   |   Space  ·  Jump", WIDTH / 2, cy + 176);
     ctx.fillText("You have 60 seconds — +10 points for every correct gate!", WIDTH / 2, cy + 206);
@@ -1163,7 +1164,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#facc15";
     ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("★ LEVEL 3 COMPLETE ★", WIDTH / 2, cy + 36);
+    ctx.fillText("★ LEVEL 4 COMPLETE ★", WIDTH / 2, cy + 36);
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
