@@ -4,9 +4,9 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
-  const hudLane = document.getElementById("hud-lane");
+  const hudScore = document.getElementById("hud-score");
+  const hudStreak = document.getElementById("hud-streak");
   const hudAction = document.getElementById("hud-action");
-  const hudGates = document.getElementById("hud-gates");
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
@@ -20,23 +20,52 @@
     TRACK_TOP + LANE_HEIGHT * 1.5, // Lane 1 (Bottom)
   ];
 
-  // Sample Level 1 prompt pairs for the two grammar gates
+  // Level 1 basic grammar sentence pairs (correct vs incorrect)
   const GATE_PROMPTS = [
-    { sentence: "She ___ to school every day.", options: ["goes", "go"] },
-    { sentence: "They ___ playing in the park.", options: ["are", "is"] },
-    { sentence: "I ___ a new notebook.", options: ["have", "has"] },
-    { sentence: "The cat ___ on the sofa.", options: ["sleeps", "sleep"] },
+    {
+      title: "Choose the correct sentence:",
+      correct: "She goes to school.",
+      incorrect: "She go to school.",
+    },
+    {
+      title: "Choose the correct sentence:",
+      correct: "They are playing outside.",
+      incorrect: "They is playing outside.",
+    },
+    {
+      title: "Choose the correct sentence:",
+      correct: "I have a new notebook.",
+      incorrect: "I has a new notebook.",
+    },
+    {
+      title: "Choose the correct sentence:",
+      correct: "The cat sleeps on the sofa.",
+      incorrect: "The cat sleep on the sofa.",
+    },
+    {
+      title: "Choose the correct sentence:",
+      correct: "He does not like rain.",
+      incorrect: "He do not like rain.",
+    },
+    {
+      title: "Choose the correct sentence:",
+      correct: "We were at the park.",
+      incorrect: "We was at the park.",
+    },
   ];
 
   // Game state
   const state = {
     paused: false,
-    speed: 240, // pixels per second
+    speed: 220, // pixels per second
     worldTime: 0,
     trackOffset: 0,
+    score: 0,
+    streak: 0,
     gatesPassed: 0,
     promptIndex: 0,
     lastTimestamp: 0,
+    feedback: null, // { text, color, x, y, life, maxLife }
   };
 
   // Player sprite state (smooth horizontal movement, lane switching, jumping)
@@ -85,34 +114,48 @@
     { x: 940, scale: 0.8 },
   ];
 
-  // Two grammar gates (one per lane)
+  // Two grammar gates (one per lane, randomized correct lane)
   const gatePair = {
-    x: WIDTH - 200,
-    width: 78,
+    x: WIDTH - 260,
+    width: 240,
     triggered: false,
+    chosenLane: -1,
     prompt: GATE_PROMPTS[0],
     gates: [
-      { lane: 0, label: GATE_PROMPTS[0].options[0], color: "#0ea5e9", accent: "#38bdf8" },
-      { lane: 1, label: GATE_PROMPTS[0].options[1], color: "#8b5cf6", accent: "#a78bfa" },
+      { lane: 0, label: "", isCorrect: false, color: "#0ea5e9", accent: "#38bdf8" },
+      { lane: 1, label: "", isCorrect: false, color: "#8b5cf6", accent: "#a78bfa" },
     ],
   };
 
+  function populateGatePair(prompt) {
+    const correctLane = Math.random() < 0.5 ? 0 : 1;
+    gatePair.prompt = prompt;
+    gatePair.triggered = false;
+    gatePair.chosenLane = -1;
+
+    gatePair.gates[0].label = correctLane === 0 ? prompt.correct : prompt.incorrect;
+    gatePair.gates[0].isCorrect = correctLane === 0;
+    gatePair.gates[1].label = correctLane === 1 ? prompt.correct : prompt.incorrect;
+    gatePair.gates[1].isCorrect = correctLane === 1;
+  }
+
   function resetGatePair() {
     state.promptIndex = (state.promptIndex + 1) % GATE_PROMPTS.length;
-    const nextPrompt = GATE_PROMPTS[state.promptIndex];
     gatePair.x = WIDTH + 120;
-    gatePair.triggered = false;
-    gatePair.prompt = nextPrompt;
-    gatePair.gates[0].label = nextPrompt.options[0];
-    gatePair.gates[1].label = nextPrompt.options[1];
+    populateGatePair(GATE_PROMPTS[state.promptIndex]);
+  }
+
+  function showFeedback(text, color, x, y) {
+    state.feedback = { text, color, x, y, life: 1.15, maxLife: 1.15 };
   }
 
   function setLane(laneIndex) {
     const clamped = Math.max(0, Math.min(1, laneIndex));
     player.lane = clamped;
     player.targetY = LANES[clamped];
-    hudLane.textContent = clamped === 0 ? "Top" : "Bottom";
   }
+
+  populateGatePair(GATE_PROMPTS[0]);
 
   function triggerJump() {
     if (!player.isGrounded || state.paused) return;
@@ -232,10 +275,29 @@
     // Move the two grammar gates toward the player
     gatePair.x -= state.speed * dt;
 
-    if (!gatePair.triggered && gatePair.x <= player.x + 12) {
+    if (!gatePair.triggered && gatePair.x <= player.x + 16 && gatePair.x + gatePair.width >= player.x - 16) {
       gatePair.triggered = true;
+      gatePair.chosenLane = player.lane;
       state.gatesPassed += 1;
-      hudGates.textContent = String(state.gatesPassed);
+
+      const selectedGate = gatePair.gates[player.lane];
+      if (selectedGate.isCorrect) {
+        state.score += 10;
+        state.streak += 1;
+        showFeedback("✓ Correct! +10", "#22c55e", player.x, player.y + player.jumpY - 58);
+      } else {
+        state.streak = 0;
+        showFeedback("✗ Incorrect!", "#ef4444", player.x, player.y + player.jumpY - 58);
+      }
+
+      hudScore.textContent = String(state.score);
+      hudStreak.textContent = String(state.streak);
+    }
+
+    if (state.feedback) {
+      state.feedback.y -= 38 * dt;
+      state.feedback.life -= dt;
+      if (state.feedback.life <= 0) state.feedback = null;
     }
 
     if (gatePair.x + gatePair.width < -60) {
@@ -392,7 +454,7 @@
     ctx.font = "600 18px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(gatePair.prompt.sentence, WIDTH / 2, by + bannerH / 2 + 1);
+    ctx.fillText(gatePair.prompt.title, WIDTH / 2, by + bannerH / 2 + 1);
     ctx.restore();
   }
 
@@ -404,12 +466,25 @@
       const x = gatePair.x;
       const w = gatePair.width;
 
+      // Determine gate colors based on selection feedback
+      let topColor = gate.accent;
+      let bottomColor = gate.color;
+      if (gatePair.triggered) {
+        if (gate.lane === gatePair.chosenLane) {
+          topColor = gate.isCorrect ? "#4ade80" : "#f87171";
+          bottomColor = gate.isCorrect ? "#16a34a" : "#dc2626";
+        } else if (gate.isCorrect) {
+          topColor = "#4ade80";
+          bottomColor = "#16a34a";
+        }
+      }
+
       ctx.save();
 
       // Gate ground shadow
       ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
       ctx.beginPath();
-      ctx.ellipse(x + w / 2, centerY + 34, w * 0.45, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + w / 2, centerY + 34, w * 0.46, 8, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Back post
@@ -418,16 +493,16 @@
 
       // Gate archway panel
       const panelGrad = ctx.createLinearGradient(x, topY, x + w, topY + gateH);
-      panelGrad.addColorStop(0, gate.accent);
-      panelGrad.addColorStop(1, gate.color);
+      panelGrad.addColorStop(0, topColor);
+      panelGrad.addColorStop(1, bottomColor);
       ctx.fillStyle = panelGrad;
-      ctx.globalAlpha = gatePair.triggered && player.lane === gate.lane ? 0.45 : 0.92;
+      ctx.globalAlpha = gatePair.triggered && gate.lane !== gatePair.chosenLane ? 0.55 : 0.94;
       roundRect(ctx, x + 8, topY + 6, w - 18, gateH - 12, 10);
       ctx.fill();
       ctx.globalAlpha = 1;
 
       // White border on gate panel
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
       ctx.lineWidth = 2.5;
       roundRect(ctx, x + 8, topY + 6, w - 18, gateH - 12, 10);
       ctx.stroke();
@@ -436,15 +511,31 @@
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(x, topY - 4, 10, gateH + 8);
 
-      // Gate option text
+      // Gate option sentence text
       ctx.fillStyle = "#ffffff";
-      ctx.font = "700 18px 'Segoe UI', system-ui, sans-serif";
+      ctx.font = "700 15px 'Segoe UI', system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(gate.label, x + w / 2, centerY);
 
       ctx.restore();
     }
+  }
+
+  function drawFeedback() {
+    if (!state.feedback) return;
+    const alpha = Math.max(0, state.feedback.life / state.feedback.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = "800 22px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.strokeText(state.feedback.text, state.feedback.x, state.feedback.y);
+    ctx.fillStyle = state.feedback.color;
+    ctx.fillText(state.feedback.text, state.feedback.x, state.feedback.y);
+    ctx.restore();
   }
 
   function drawPlayer() {
@@ -579,6 +670,7 @@
     drawPromptBanner();
     drawGrammarGates();
     drawPlayer();
+    drawFeedback();
     drawPauseOverlay();
   }
 
