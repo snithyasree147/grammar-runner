@@ -114,8 +114,13 @@
     lastTimestamp: 0,
     flashAlpha: 0,
     flashColor: "#22c55e",
+    hazardCooldown: 0,
+    invulnTime: 0,
     feedback: null, // { text, color, x, y, life, maxLife }
   };
+
+  // Moving track hazards (hurdles & rolling cones)
+  const hazards = [];
 
   // Player sprite state (smooth horizontal movement, lane switching, jumping)
   const player = {
@@ -219,6 +224,9 @@
     state.promptIndex = 0;
     state.feedback = null;
     state.flashAlpha = 0;
+    state.hazardCooldown = 1.6;
+    state.invulnTime = 0;
+    hazards.length = 0;
     player.x = 165;
     player.vx = 0;
     player.jumpY = 0;
@@ -402,6 +410,55 @@
       state.flashAlpha = Math.max(0, state.flashAlpha - dt * 0.85);
     }
 
+    if (state.invulnTime > 0) {
+      state.invulnTime = Math.max(0, state.invulnTime - dt);
+    }
+
+    // Spawn moving hazards along the track without blocking the gate directly
+    state.hazardCooldown -= dt;
+    const gateFarEnough = gatePair.x > WIDTH - 140 || gatePair.x + gatePair.width < WIDTH - 260;
+    if (state.hazardCooldown <= 0 && gateFarEnough) {
+      const lane = Math.random() < 0.5 ? 0 : 1;
+      const type = Math.random() < 0.55 ? "hurdle" : "cone";
+      hazards.push({
+        x: WIDTH + 60,
+        lane,
+        type,
+        width: type === "hurdle" ? 28 : 26,
+        height: type === "hurdle" ? 30 : 24,
+        speed: state.speed + (type === "cone" ? 55 : 15),
+        hit: false,
+      });
+      state.hazardCooldown = 2.4 + Math.random() * 1.6;
+    }
+
+    // Update & check collision for moving hazards
+    for (let i = hazards.length - 1; i >= 0; i -= 1) {
+      const h = hazards[i];
+      h.x -= h.speed * dt;
+
+      if (!h.hit && state.invulnTime <= 0) {
+        const sameLane = Math.abs(player.y - LANES[h.lane]) < 28;
+        const overlapX = Math.abs(player.x - h.x) < h.width * 0.5 + 16;
+        const clearedByJump = player.jumpY < -28;
+        if (sameLane && overlapX && !clearedByJump) {
+          h.hit = true;
+          state.invulnTime = 1.0;
+          state.streak = 0;
+          state.score = Math.max(0, state.score - 5);
+          state.flashColor = "#f59e0b";
+          state.flashAlpha = 0.24;
+          hudScore.textContent = String(state.score);
+          hudStreak.textContent = String(state.streak);
+          showFeedback("Ouch! -5", "#f59e0b", player.x, player.y + player.jumpY - 58);
+        }
+      }
+
+      if (h.x < -80) {
+        hazards.splice(i, 1);
+      }
+    }
+
     if (state.feedback) {
       state.feedback.y -= 38 * dt;
       state.feedback.life -= dt;
@@ -478,6 +535,9 @@
   function drawCloud(x, y, scale) {
     ctx.save();
     ctx.translate(x, y);
+    if (state.invulnTime > 0 && Math.floor(state.invulnTime * 12) % 2 === 0) {
+      ctx.globalAlpha = 0.55;
+    }
     ctx.scale(scale, scale);
     ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
     ctx.beginPath();
@@ -658,6 +718,56 @@
     ctx.restore();
   }
 
+  function drawHazards() {
+    for (const h of hazards) {
+      const centerY = LANES[h.lane];
+      ctx.save();
+      ctx.translate(h.x, centerY);
+
+      // Ground shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      ctx.beginPath();
+      ctx.ellipse(0, 30, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (h.type === "hurdle") {
+        // Track hurdle posts
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(-14, 2, 5, 28);
+        ctx.fillRect(9, 2, 5, 28);
+        // Striped top bar
+        ctx.fillStyle = "#ef4444";
+        roundRect(ctx, -16, -2, 32, 10, 3);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-8, -2, 6, 10);
+        ctx.fillRect(4, -2, 6, 10);
+      } else {
+        // Warning cone
+        ctx.fillStyle = "#1e293b";
+        roundRect(ctx, -14, 24, 28, 6, 2);
+        ctx.fill();
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(0, -2);
+        ctx.lineTo(12, 24);
+        ctx.lineTo(-12, 24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(-5, 11);
+        ctx.lineTo(5, 11);
+        ctx.lineTo(8, 17);
+        ctx.lineTo(-8, 17);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
   function drawPlayer() {
     const x = player.x;
     const y = player.y;
@@ -669,6 +779,9 @@
 
     ctx.save();
     ctx.translate(x, y);
+    if (state.invulnTime > 0 && Math.floor(state.invulnTime * 12) % 2 === 0) {
+      ctx.globalAlpha = 0.55;
+    }
 
     // Ground shadow stays on the track and shrinks while jumping
     ctx.fillStyle = `rgba(0, 0, 0, ${0.28 * heightScale})`;
@@ -901,6 +1014,7 @@
     drawRunningTrack();
     drawPromptBanner();
     drawGrammarGates();
+    drawHazards();
     drawPlayer();
     drawFlash();
     drawFeedback();
