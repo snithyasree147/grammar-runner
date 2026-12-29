@@ -98,10 +98,10 @@
   ];
 
   const ROUND_DURATION = 60; // seconds
-  const QUESTION_TIME = 12; // per-question countdown seconds
-  const BASE_SPEED = 220;
-  const MAX_SPEED = 410;
-  const LEVEL_2_GOAL = 8; // number of grammar challenges to complete Level 3
+  const QUESTION_TIME = 9; // tight high-speed per-question countdown
+  const BASE_SPEED = 275;
+  const MAX_SPEED = 500;
+  const LEVEL_2_GOAL = 10; // number of grammar challenges to complete Level 4
 
   // Game state
   const state = {
@@ -137,9 +137,9 @@
     vx: 0,
     minX: 90,
     maxX: 620,
-    accel: 1800,
-    maxSpeed: 310,
-    friction: 11,
+    accel: 2300,
+    maxSpeed: 380,
+    friction: 12,
     lane: 0,
     y: LANES[0],
     targetY: LANES[0],
@@ -214,7 +214,7 @@
     gatePair.chosenLane = -1;
     // Slightly tighten per-question countdown as round progresses
     const progress = 1 - state.timeLeft / ROUND_DURATION;
-    state.questionTimeMax = Math.max(7, QUESTION_TIME - progress * 4);
+    state.questionTimeMax = Math.max(5.5, QUESTION_TIME - progress * 3.5);
     state.questionTimeLeft = state.questionTimeMax;
 
     for (let lane = 0; lane < 3; lane += 1) {
@@ -569,7 +569,7 @@
           hit: false,
         });
       }
-      state.hazardCooldown = Math.max(1.5, 2.5 - (1 - state.timeLeft / ROUND_DURATION) * 0.7) + Math.random() * 1.1;
+      state.hazardCooldown = Math.max(1.05, 1.85 - (1 - state.timeLeft / ROUND_DURATION) * 0.6) + Math.random() * 0.7;
     }
 
     // Update & check collision for moving hazards
