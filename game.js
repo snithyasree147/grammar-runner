@@ -177,21 +177,27 @@
     { x: 940, scale: 0.8 },
   ];
 
-  // Three grammar gates (one per lane, shuffled each round)
+  // Three grammar gates with dynamic positioning patterns
   const gatePair = {
     x: WIDTH - 290,
     width: 280,
     triggered: false,
     chosenLane: -1,
+    pattern: "standard", // "standard" | "staggered" | "shifting"
+    shifted: false,
     prompt: GATE_PROMPTS[0],
     gates: [
-      { lane: 0, label: "", isCorrect: false, color: "#0ea5e9", accent: "#38bdf8" },
-      { lane: 1, label: "", isCorrect: false, color: "#8b5cf6", accent: "#a78bfa" },
-      { lane: 2, label: "", isCorrect: false, color: "#d97706", accent: "#fbbf24" },
+      { lane: 0, xOffset: 0, y: LANES[0], label: "", isCorrect: false, color: "#0ea5e9", accent: "#38bdf8" },
+      { lane: 1, xOffset: 0, y: LANES[1], label: "", isCorrect: false, color: "#8b5cf6", accent: "#a78bfa" },
+      { lane: 2, xOffset: 0, y: LANES[2], label: "", isCorrect: false, color: "#d97706", accent: "#fbbf24" },
     ],
   };
 
   function populateGatePair(prompt) {
+    const patternRoll = Math.random();
+    gatePair.pattern = patternRoll < 0.35 ? "staggered" : patternRoll < 0.65 ? "shifting" : "standard";
+    gatePair.shifted = false;
+
     const options = [
       { label: prompt.correct, isCorrect: true },
       { label: prompt.distractors[0], isCorrect: false },
@@ -212,6 +218,10 @@
     state.questionTimeLeft = state.questionTimeMax;
 
     for (let lane = 0; lane < 3; lane += 1) {
+      gatePair.gates[lane].lane = lane;
+      gatePair.gates[lane].y = LANES[lane];
+      gatePair.gates[lane].xOffset =
+        gatePair.pattern === "staggered" ? (lane === 1 ? -40 : lane === 2 ? 40 : 0) : 0;
       gatePair.gates[lane].label = options[lane].label;
       gatePair.gates[lane].isCorrect = options[lane].isCorrect;
     }
@@ -437,15 +447,30 @@
       if (tree.x < -70) tree.x = WIDTH + 70;
     }
 
-    // Move the two grammar gates toward the player
+    // Move the three grammar gates toward the player
     gatePair.x -= state.speed * dt;
+
+    // Shifting pattern: swap two lanes once mid-approach (plenty of time to react)
+    if (gatePair.pattern === "shifting" && !gatePair.shifted && gatePair.x < WIDTH * 0.62) {
+      gatePair.shifted = true;
+      const a = Math.floor(Math.random() * LANES.length);
+      const b = (a + 1 + Math.floor(Math.random() * (LANES.length - 1))) % LANES.length;
+      const tempLane = gatePair.gates[a].lane;
+      gatePair.gates[a].lane = gatePair.gates[b].lane;
+      gatePair.gates[b].lane = tempLane;
+    }
+
+    // Smoothly slide gates toward their current lane Y
+    for (const gate of gatePair.gates) {
+      gate.y += (LANES[gate.lane] - gate.y) * Math.min(1, dt * 10);
+    }
 
     if (!gatePair.triggered && gatePair.x <= player.x + 16 && gatePair.x + gatePair.width >= player.x - 16) {
       gatePair.triggered = true;
       gatePair.chosenLane = player.lane;
       state.gatesPassed += 1;
 
-      const selectedGate = gatePair.gates[player.lane];
+      const selectedGate = gatePair.gates.find((g) => g.lane === player.lane) || gatePair.gates[0];
       if (selectedGate.isCorrect) {
         const speedBonus = Math.ceil((state.questionTimeLeft / state.questionTimeMax) * 5);
         const streakBonus = state.streak >= 1 ? 2 : 0;
@@ -784,10 +809,10 @@
 
   function drawGrammarGates() {
     for (const gate of gatePair.gates) {
-      const centerY = LANES[gate.lane];
+      const centerY = gate.y;
       const topY = centerY - LANE_HEIGHT * 0.42;
       const gateH = LANE_HEIGHT * 0.84;
-      const x = gatePair.x;
+      const x = gatePair.x + gate.xOffset;
       const w = gatePair.width;
 
       // Determine gate colors based on selection feedback
