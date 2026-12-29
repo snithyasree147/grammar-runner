@@ -4,6 +4,7 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const hudTopic = document.getElementById("hud-topic");
   const hudTime = document.getElementById("hud-time");
   const hudScore = document.getElementById("hud-score");
   const hudStreak = document.getElementById("hud-streak");
@@ -21,37 +22,75 @@
     TRACK_TOP + LANE_HEIGHT * 1.5, // Lane 1 (Bottom)
   ];
 
-  // Level 1 basic grammar sentence pairs (correct vs incorrect)
+  // Category colors for Level 2 grammar topics
+  const CATEGORY_COLORS = {
+    Noun: "#38bdf8",
+    Verb: "#4ade80",
+    Pronoun: "#c084fc",
+    Adjective: "#fbbf24",
+  };
+
+  // Level 2 grammar sentence challenges (Nouns, Verbs, Pronouns, Adjectives)
   const GATE_PROMPTS = [
     {
-      title: "Choose the correct sentence:",
-      correct: "She goes to school.",
-      incorrect: "She go to school.",
+      category: "Noun",
+      title: "Choose the correct noun usage:",
+      correct: "Three children are reading.",
+      incorrect: "Three childs are reading.",
     },
     {
-      title: "Choose the correct sentence:",
+      category: "Verb",
+      title: "Choose the correct verb form:",
+      correct: "She goes to school daily.",
+      incorrect: "She go to school daily.",
+    },
+    {
+      category: "Pronoun",
+      title: "Choose the correct pronoun:",
+      correct: "Give the book to him.",
+      incorrect: "Give the book to he.",
+    },
+    {
+      category: "Adjective",
+      title: "Choose the correct adjective:",
+      correct: "This is a taller tree.",
+      incorrect: "This is a more tall tree.",
+    },
+    {
+      category: "Noun",
+      title: "Choose the correct plural noun:",
+      correct: "The mice ran away fast.",
+      incorrect: "The mouses ran away fast.",
+    },
+    {
+      category: "Verb",
+      title: "Choose the correct verb agreement:",
       correct: "They are playing outside.",
       incorrect: "They is playing outside.",
     },
     {
-      title: "Choose the correct sentence:",
-      correct: "I have a new notebook.",
-      incorrect: "I has a new notebook.",
+      category: "Pronoun",
+      title: "Choose the correct pronoun:",
+      correct: "She and I finished first.",
+      incorrect: "Her and me finished first.",
     },
     {
-      title: "Choose the correct sentence:",
-      correct: "The cat sleeps on the sofa.",
-      incorrect: "The cat sleep on the sofa.",
+      category: "Adjective",
+      title: "Choose the correct adjective:",
+      correct: "That cake tastes better.",
+      incorrect: "That cake tastes more good.",
     },
     {
-      title: "Choose the correct sentence:",
-      correct: "He does not like rain.",
-      incorrect: "He do not like rain.",
+      category: "Verb",
+      title: "Choose the correct past-tense verb:",
+      correct: "He wrote a short story.",
+      incorrect: "He writed a short story.",
     },
     {
-      title: "Choose the correct sentence:",
-      correct: "We were at the park.",
-      incorrect: "We was at the park.",
+      category: "Adjective",
+      title: "Choose the correct adjective:",
+      correct: "Today is the coldest day.",
+      incorrect: "Today is the most cold day.",
     },
   ];
 
@@ -147,6 +186,7 @@
     gatePair.gates[0].isCorrect = correctLane === 0;
     gatePair.gates[1].label = correctLane === 1 ? prompt.correct : prompt.incorrect;
     gatePair.gates[1].isCorrect = correctLane === 1;
+    hudTopic.textContent = prompt.category;
   }
 
   function resetGatePair() {
@@ -503,13 +543,15 @@
   }
 
   function drawPromptBanner() {
-    const bannerW = 480;
-    const bannerH = 44;
+    const bannerW = 540;
+    const bannerH = 48;
     const bx = (WIDTH - bannerW) / 2;
-    const by = 22;
+    const by = 20;
+    const category = gatePair.prompt.category;
+    const catColor = CATEGORY_COLORS[category] || "#38bdf8";
 
     ctx.save();
-    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
     roundRect(ctx, bx, by, bannerW, bannerH, 12);
     ctx.fill();
 
@@ -518,11 +560,21 @@
     roundRect(ctx, bx, by, bannerW, bannerH, 12);
     ctx.stroke();
 
+    // Category pill inside banner
+    ctx.fillStyle = catColor;
+    roundRect(ctx, bx + 12, by + 10, 96, 28, 14);
+    ctx.fill();
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "800 12px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(category.toUpperCase(), bx + 60, by + 24);
+
     ctx.fillStyle = "#f8fafc";
     ctx.font = "600 18px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(gatePair.prompt.title, WIDTH / 2, by + bannerH / 2 + 1);
+    ctx.fillText(gatePair.prompt.title, bx + 108 + (bannerW - 120) / 2, by + bannerH / 2 + 1);
     ctx.restore();
   }
 
@@ -732,7 +784,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#38bdf8";
     ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("LEVEL 1 · BASIC GRAMMAR TRAINING", WIDTH / 2, cy + 36);
+    ctx.fillText("LEVEL 2 · GRAMMAR CHALLENGE", WIDTH / 2, cy + 36);
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
@@ -740,7 +792,7 @@
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("Run through the gate with the grammatically correct sentence!", WIDTH / 2, cy + 114);
+    ctx.fillText("Practice Nouns, Verbs, Pronouns & Adjectives — pick the correct gate!", WIDTH / 2, cy + 114);
     ctx.fillText("↑ / ↓ or W / S  ·  Switch lanes (or click a lane)", WIDTH / 2, cy + 148);
     ctx.fillText("← / → or A / D  ·  Move left / right   |   Space  ·  Jump", WIDTH / 2, cy + 176);
     ctx.fillText("You have 60 seconds — +10 points for every correct gate!", WIDTH / 2, cy + 206);
