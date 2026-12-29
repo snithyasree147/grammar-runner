@@ -541,7 +541,20 @@
     const gateFarEnough = gatePair.x > WIDTH - 140 || gatePair.x + gatePair.width < WIDTH - 260;
     if (state.hazardCooldown <= 0 && gateFarEnough) {
       const pattern = Math.random();
-      if (pattern < 0.32) {
+      if (pattern < 0.25) {
+        // Moving barrier (wide striped bar — jump or switch lanes)
+        const lane = Math.floor(Math.random() * LANES.length);
+        hazards.push({
+          x: WIDTH + 60,
+          lane,
+          y: LANES[lane],
+          type: "barrier",
+          width: 56,
+          height: 26,
+          speed: state.speed + 20,
+          hit: false,
+        });
+      } else if (pattern < 0.55) {
         // Lane-changing sweeper hazard
         const startLane = Math.floor(Math.random() * LANES.length);
         const dir = startLane === 0 ? 1 : startLane === 2 ? -1 : Math.random() < 0.5 ? -1 : 1;
@@ -598,7 +611,19 @@
       const h = hazards[i];
       h.x -= h.speed * dt;
 
-      if (h.type === "sweeper") {
+      if (h.type === "barrier") {
+        // Wide moving track barrier
+        ctx.fillStyle = "#b91c1c";
+        roundRect(ctx, -28, -2, 56, 22, 4);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(-20, -2, 10, 22);
+        ctx.fillRect(0, -2, 10, 22);
+        ctx.fillRect(20, -2, 6, 22);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(-24, 20, 6, 10);
+        ctx.fillRect(18, 20, 6, 10);
+      } else if (h.type === "sweeper") {
         h.laneTimer -= dt;
         if (h.laneTimer <= 0 && h.x > player.x + 80) {
           h.lane = h.targetLane;
@@ -920,7 +945,19 @@
       ctx.ellipse(0, 30, 16, 5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (h.type === "sweeper") {
+      if (h.type === "barrier") {
+        // Wide moving track barrier
+        ctx.fillStyle = "#b91c1c";
+        roundRect(ctx, -28, -2, 56, 22, 4);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(-20, -2, 10, 22);
+        ctx.fillRect(0, -2, 10, 22);
+        ctx.fillRect(20, -2, 6, 22);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(-24, 20, 6, 10);
+        ctx.fillRect(18, 20, 6, 10);
+      } else if (h.type === "sweeper") {
         // Lane-changing rolling hazard bot
         ctx.fillStyle = "#ec4899";
         roundRect(ctx, -16, -4, 32, 26, 8);
