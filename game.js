@@ -4,6 +4,7 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const hudProgress = document.getElementById("hud-progress");
   const hudSpeed = document.getElementById("hud-speed");
   const hudTopic = document.getElementById("hud-topic");
   const hudTime = document.getElementById("hud-time");
@@ -98,6 +99,7 @@
   const ROUND_DURATION = 60; // seconds
   const BASE_SPEED = 220;
   const MAX_SPEED = 410;
+  const LEVEL_2_GOAL = 8; // number of grammar challenges to complete Level 2
 
   // Game state
   const state = {
@@ -242,6 +244,7 @@
     gatePair.x = WIDTH - 200;
     populateGatePair(GATE_PROMPTS[0]);
     hudTime.textContent = `${ROUND_DURATION}s`;
+    hudProgress.textContent = `0/${LEVEL_2_GOAL}`;
     hudSpeed.textContent = "1.0x";
     hudScore.textContent = "0";
     hudStreak.textContent = "0";
@@ -259,7 +262,7 @@
   // Input handling
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
-    if (state.mode === "tutorial" || state.mode === "gameover") {
+    if (state.mode === "tutorial" || state.mode === "gameover" || state.mode === "complete") {
       if (key === "enter" || key === " ") {
         event.preventDefault();
         startGame();
@@ -303,7 +306,7 @@
   });
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (state.mode === "tutorial" || state.mode === "gameover") {
+    if (state.mode === "tutorial" || state.mode === "gameover" || state.mode === "complete") {
       startGame();
       return;
     }
@@ -421,6 +424,16 @@
 
       hudScore.textContent = String(state.score);
       hudStreak.textContent = String(state.streak);
+      hudProgress.textContent = `${state.gatesPassed}/${LEVEL_2_GOAL}`;
+
+      if (state.gatesPassed >= LEVEL_2_GOAL) {
+        const timeBonus = Math.ceil(state.timeLeft);
+        state.score += timeBonus;
+        state.bestScore = Math.max(state.bestScore, state.score);
+        hudScore.textContent = String(state.score);
+        hudAction.textContent = "Complete!";
+        state.mode = "complete";
+      }
     }
 
     if (state.flashAlpha > 0) {
@@ -995,6 +1008,60 @@
     ctx.restore();
   }
 
+  function drawLevelCompleteOverlay() {
+    if (state.mode !== "complete") return;
+    const total = state.correctCount + state.incorrectCount;
+    const accuracy = total > 0 ? Math.round((state.correctCount / total) * 100) : 0;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const cardW = 480;
+    const cardH = 305;
+    const cx = (WIDTH - cardW) / 2;
+    const cy = (HEIGHT - cardH) / 2;
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+    roundRect(ctx, cx, cy, cardW, cardH, 18);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.7)";
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, cx, cy, cardW, cardH, 18);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#facc15";
+    ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("★ LEVEL 2 COMPLETE ★", WIDTH / 2, cy + 36);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`Final Score: ${state.score}`, WIDTH / 2, cy + 76);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "600 17px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`Challenges Cleared: ${state.gatesPassed}/${LEVEL_2_GOAL}`, WIDTH / 2, cy + 122);
+    ctx.fillText(`Correct: ${state.correctCount}   ·   Incorrect: ${state.incorrectCount}`, WIDTH / 2, cy + 154);
+    ctx.fillText(`Accuracy: ${accuracy}%   ·   Time Bonus: +${Math.ceil(state.timeLeft)}`, WIDTH / 2, cy + 184);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillText(`Best Score: ${state.bestScore}`, WIDTH / 2, cy + 216);
+
+    // Play Again button
+    const btnW = 210;
+    const btnH = 44;
+    const bx = (WIDTH - btnW) / 2;
+    const by = cy + 240;
+    ctx.fillStyle = "#0ea5e9";
+    roundRect(ctx, bx, by, btnW, btnH, 10);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Play Again (Enter)", WIDTH / 2, by + btnH / 2 + 1);
+
+    ctx.restore();
+  }
+
   function drawPauseOverlay() {
     if (!state.paused) return;
     ctx.save();
@@ -1036,6 +1103,7 @@
     drawFlash();
     drawFeedback();
     drawTutorialOverlay();
+    drawLevelCompleteOverlay();
     drawGameOverOverlay();
     drawPauseOverlay();
   }
