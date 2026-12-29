@@ -1175,6 +1175,7 @@
     const total = state.correctCount + state.incorrectCount;
     const accuracy = total > 0 ? Math.round((state.correctCount / total) * 100) : 0;
     const rank = accuracy >= 90 ? "S" : accuracy >= 75 ? "A" : accuracy >= 60 ? "B" : "C";
+    const completionTime = Math.max(1, Math.round(ROUND_DURATION - state.timeLeft));
 
     ctx.save();
     ctx.fillStyle = "rgba(15, 23, 42, 0.76)";
@@ -1229,6 +1230,7 @@
     const total = state.correctCount + state.incorrectCount;
     const accuracy = total > 0 ? Math.round((state.correctCount / total) * 100) : 0;
     const rank = accuracy >= 90 ? "S" : accuracy >= 75 ? "A" : accuracy >= 60 ? "B" : "C";
+    const completionTime = Math.max(1, Math.round(ROUND_DURATION - state.timeLeft));
 
     ctx.save();
     ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
@@ -1263,14 +1265,14 @@
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "600 17px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(`Challenges Cleared: ${state.gatesPassed}/${LEVEL_2_GOAL}`, WIDTH / 2, cy + 122);
+    ctx.fillText(`Completion Time: ${completionTime}s   ·   Cleared: ${state.gatesPassed}/${LEVEL_2_GOAL}`, WIDTH / 2, cy + 122);
     ctx.fillText(`Correct: ${state.correctCount}   ·   Incorrect: ${state.incorrectCount}`, WIDTH / 2, cy + 154);
     ctx.fillText(`Accuracy: ${accuracy}%   ·   Time Bonus: +${Math.ceil(state.timeLeft)}`, WIDTH / 2, cy + 184);
     ctx.fillStyle = "#fbbf24";
     ctx.fillText(`Best Score: ${state.bestScore}   ·   Target: ${TARGET_SCORE}`, WIDTH / 2, cy + 216);
 
-    // Play Again button
-    const btnW = 210;
+    // Replay / Restart button
+    const btnW = 220;
     const btnH = 44;
     const bx = (WIDTH - btnW) / 2;
     const by = cy + 240;
@@ -1279,7 +1281,7 @@
     ctx.fill();
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("Play Again (Enter)", WIDTH / 2, by + btnH / 2 + 1);
+    ctx.fillText("Replay / Restart", WIDTH / 2, by + btnH / 2 + 1);
 
     ctx.restore();
   }
