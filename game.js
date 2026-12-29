@@ -4,6 +4,7 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const hudSpeed = document.getElementById("hud-speed");
   const hudTopic = document.getElementById("hud-topic");
   const hudTime = document.getElementById("hud-time");
   const hudScore = document.getElementById("hud-score");
@@ -95,6 +96,8 @@
   ];
 
   const ROUND_DURATION = 60; // seconds
+  const BASE_SPEED = 220;
+  const MAX_SPEED = 410;
 
   // Game state
   const state = {
@@ -196,7 +199,9 @@
 
   function resetGatePair() {
     state.promptIndex = (state.promptIndex + 1) % GATE_PROMPTS.length;
-    gatePair.x = WIDTH + 120;
+    const progress = 1 - state.timeLeft / ROUND_DURATION;
+    // Shrink spawn gap as speed increases so player has less decision time
+    gatePair.x = WIDTH + Math.max(40, 120 - progress * 80);
     populateGatePair(GATE_PROMPTS[state.promptIndex]);
   }
 
@@ -215,6 +220,7 @@
   function startGame() {
     state.mode = "playing";
     state.paused = false;
+    state.speed = BASE_SPEED;
     state.timeLeft = ROUND_DURATION;
     state.score = 0;
     state.streak = 0;
@@ -236,6 +242,7 @@
     gatePair.x = WIDTH - 200;
     populateGatePair(GATE_PROMPTS[0]);
     hudTime.textContent = `${ROUND_DURATION}s`;
+    hudSpeed.textContent = "1.0x";
     hudScore.textContent = "0";
     hudStreak.textContent = "0";
     hudAction.textContent = "Running";
@@ -317,6 +324,16 @@
     // Countdown timer
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     hudTime.textContent = `${Math.ceil(state.timeLeft)}s`;
+
+    // Gradually ramp running speed over the round + slight boost per gate passed
+    const timeProgress = 1 - state.timeLeft / ROUND_DURATION;
+    const targetSpeed = Math.min(
+      MAX_SPEED,
+      BASE_SPEED + timeProgress * 155 + state.gatesPassed * 6
+    );
+    state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 3);
+    hudSpeed.textContent = `${(state.speed / BASE_SPEED).toFixed(1)}x`;
+
     if (state.timeLeft <= 0) {
       state.mode = "gameover";
       state.bestScore = Math.max(state.bestScore, state.score);
