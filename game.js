@@ -15,13 +15,14 @@
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
 
-  // Track geometry (two running lanes)
-  const TRACK_TOP = 310;
-  const TRACK_HEIGHT = 180;
-  const LANE_HEIGHT = TRACK_HEIGHT / 2;
+  // Track geometry (three running lanes for multiple grammar gates)
+  const TRACK_TOP = 246;
+  const TRACK_HEIGHT = 252;
+  const LANE_HEIGHT = TRACK_HEIGHT / 3;
   const LANES = [
     TRACK_TOP + LANE_HEIGHT * 0.5, // Lane 0 (Top)
-    TRACK_TOP + LANE_HEIGHT * 1.5, // Lane 1 (Bottom)
+    TRACK_TOP + LANE_HEIGHT * 1.5, // Lane 1 (Middle)
+    TRACK_TOP + LANE_HEIGHT * 2.5, // Lane 2 (Bottom)
   ];
 
   // Category colors for Level 3 tense challenges
@@ -31,67 +32,67 @@
     Future: "#f472b6",
   };
 
-  // Level 3 advanced grammar tense challenges (Present, Past, Future)
+  // Level 3 advanced grammar tense challenges (3 options: 1 correct, 2 distractors)
   const GATE_PROMPTS = [
     {
       category: "Present",
       title: "Choose the correct present tense:",
-      correct: "She writes a letter every week.",
-      incorrect: "She writing a letter every week.",
+      correct: "She writes a letter weekly.",
+      distractors: ["She writing a letter weekly.", "She write a letter weekly."],
     },
     {
       category: "Past",
       title: "Choose the correct past tense:",
-      correct: "They went to the museum yesterday.",
-      incorrect: "They goed to the museum yesterday.",
+      correct: "They went to the museum.",
+      distractors: ["They goed to the museum.", "They gone to the museum."],
     },
     {
       category: "Future",
       title: "Choose the correct future tense:",
       correct: "We will travel next Monday.",
-      incorrect: "We will traveling next Monday.",
+      distractors: ["We will traveling next Monday.", "We will travels next Monday."],
     },
     {
       category: "Present",
       title: "Choose the correct present tense:",
       correct: "He does not eat fast food.",
-      incorrect: "He do not eats fast food.",
+      distractors: ["He do not eats fast food.", "He not eating fast food."],
     },
     {
       category: "Past",
       title: "Choose the correct past tense:",
-      correct: "I bought a new book last night.",
-      incorrect: "I buyed a new book last night.",
+      correct: "I bought a new book.",
+      distractors: ["I buyed a new book.", "I buying a new book."],
     },
     {
       category: "Future",
       title: "Choose the correct future tense:",
-      correct: "She is going to win the race.",
-      incorrect: "She is going to won the race.",
+      correct: "She is going to win.",
+      distractors: ["She is going to won.", "She going will win."],
     },
     {
       category: "Present",
       title: "Choose the correct present tense:",
       correct: "The sun rises in the east.",
-      incorrect: "The sun rise in the east.",
+      distractors: ["The sun rise in the east.", "The sun risen in the east."],
     },
     {
       category: "Past",
       title: "Choose the correct past tense:",
-      correct: "He had already finished dinner.",
-      incorrect: "He had already finish dinner.",
+      correct: "He had finished his dinner.",
+      distractors: ["He had finish his dinner.", "He have finished his dinner."],
     },
     {
       category: "Future",
       title: "Choose the correct future tense:",
-      correct: "They will have arrived by noon.",
-      incorrect: "They will have arrive by noon.",
+      correct: "They will arrive by noon.",
+      distractors: ["They will arrived by noon.", "They arriving will by noon."],
     },
     {
       category: "Past",
       title: "Choose the correct past tense:",
-      correct: "We were studying when it rained.",
-      incorrect: "We was studying when it rained.",
+      correct: "We were studying hard.",
+      distractors: ["We was studying hard.", "We are studying yesterday."],
     },
   ];
 
@@ -172,7 +173,7 @@
     { x: 940, scale: 0.8 },
   ];
 
-  // Two grammar gates (one per lane, randomized correct lane)
+  // Three grammar gates (one per lane, shuffled each round)
   const gatePair = {
     x: WIDTH - 290,
     width: 280,
@@ -182,19 +183,30 @@
     gates: [
       { lane: 0, label: "", isCorrect: false, color: "#0ea5e9", accent: "#38bdf8" },
       { lane: 1, label: "", isCorrect: false, color: "#8b5cf6", accent: "#a78bfa" },
+      { lane: 2, label: "", isCorrect: false, color: "#d97706", accent: "#fbbf24" },
     ],
   };
 
   function populateGatePair(prompt) {
-    const correctLane = Math.random() < 0.5 ? 0 : 1;
+    const options = [
+      { label: prompt.correct, isCorrect: true },
+      { label: prompt.distractors[0], isCorrect: false },
+      { label: prompt.distractors[1], isCorrect: false },
+    ];
+    // Fisher-Yates shuffle across the 3 lanes
+    for (let i = options.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [options[i], options[j]] = [options[j], options[i]];
+    }
+
     gatePair.prompt = prompt;
     gatePair.triggered = false;
     gatePair.chosenLane = -1;
 
-    gatePair.gates[0].label = correctLane === 0 ? prompt.correct : prompt.incorrect;
-    gatePair.gates[0].isCorrect = correctLane === 0;
-    gatePair.gates[1].label = correctLane === 1 ? prompt.correct : prompt.incorrect;
-    gatePair.gates[1].isCorrect = correctLane === 1;
+    for (let lane = 0; lane < 3; lane += 1) {
+      gatePair.gates[lane].label = options[lane].label;
+      gatePair.gates[lane].isCorrect = options[lane].isCorrect;
+    }
     hudTopic.textContent = prompt.category;
   }
 
@@ -211,7 +223,7 @@
   }
 
   function setLane(laneIndex) {
-    const clamped = Math.max(0, Math.min(1, laneIndex));
+    const clamped = Math.max(0, Math.min(LANES.length - 1, laneIndex));
     player.lane = clamped;
     player.targetY = LANES[clamped];
   }
@@ -239,7 +251,7 @@
     player.jumpY = 0;
     player.jumpVy = 0;
     player.isGrounded = true;
-    setLane(0);
+    setLane(1);
     gatePair.x = WIDTH - 200;
     populateGatePair(GATE_PROMPTS[0]);
     hudTime.textContent = `${ROUND_DURATION}s`;
@@ -277,10 +289,10 @@
       keys.right = true;
     } else if (key === "arrowup" || key === "w") {
       event.preventDefault();
-      setLane(0);
+      setLane(player.lane - 1);
     } else if (key === "arrowdown" || key === "s") {
       event.preventDefault();
-      setLane(1);
+      setLane(player.lane + 1);
     } else if (key === " ") {
       event.preventDefault();
       triggerJump();
@@ -313,9 +325,10 @@
     const scaleY = HEIGHT / rect.height;
     const clickY = (event.clientY - rect.top) * scaleY;
     if (clickY >= TRACK_TOP && clickY <= TRACK_TOP + TRACK_HEIGHT) {
-      setLane(clickY < TRACK_TOP + LANE_HEIGHT ? 0 : 1);
+      const clickedLane = Math.floor((clickY - TRACK_TOP) / LANE_HEIGHT);
+      setLane(clickedLane);
     } else {
-      setLane(player.lane === 0 ? 1 : 0);
+      setLane((player.lane + 1) % LANES.length);
     }
   });
 
@@ -447,7 +460,7 @@
     state.hazardCooldown -= dt;
     const gateFarEnough = gatePair.x > WIDTH - 140 || gatePair.x + gatePair.width < WIDTH - 260;
     if (state.hazardCooldown <= 0 && gateFarEnough) {
-      const lane = Math.random() < 0.5 ? 0 : 1;
+      const lane = Math.floor(Math.random() * LANES.length);
       const type = Math.random() < 0.55 ? "hurdle" : "cone";
       hazards.push({
         x: WIDTH + 60,
@@ -611,16 +624,18 @@
     ctx.fillRect(0, TRACK_TOP, WIDTH, 6);
     ctx.fillRect(0, TRACK_TOP + TRACK_HEIGHT - 6, WIDTH, 6);
 
-    // Center dashed lane divider
+    // Dashed lane dividers for all 3 lanes
     ctx.save();
     ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
     ctx.lineWidth = 4;
     ctx.setLineDash([42, 34]);
     ctx.lineDashOffset = state.trackOffset;
-    ctx.beginPath();
-    ctx.moveTo(0, TRACK_TOP + LANE_HEIGHT);
-    ctx.lineTo(WIDTH, TRACK_TOP + LANE_HEIGHT);
-    ctx.stroke();
+    for (let i = 1; i < LANES.length; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(0, TRACK_TOP + LANE_HEIGHT * i);
+      ctx.lineTo(WIDTH, TRACK_TOP + LANE_HEIGHT * i);
+      ctx.stroke();
+    }
     ctx.restore();
 
     // Moving lane hash marks for speed feel
