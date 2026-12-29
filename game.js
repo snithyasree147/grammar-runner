@@ -117,10 +117,11 @@
   ];
 
   const ROUND_DURATION = 60; // seconds
-  const QUESTION_TIME = 9; // tight high-speed per-question countdown
-  const BASE_SPEED = 275;
-  const MAX_SPEED = 500;
-  const LEVEL_2_GOAL = 12; // number of mixed exam challenges to complete Level 5
+  const QUESTION_TIME = 8; // tight final boss per-question countdown
+  const BASE_SPEED = 290;
+  const MAX_SPEED = 530;
+  const LEVEL_2_GOAL = 12; // consecutive final boss questions
+  const TARGET_SCORE = 120; // final boss high-score target
 
   // Game state
   const state = {
@@ -233,7 +234,7 @@
     gatePair.chosenLane = -1;
     // Slightly tighten per-question countdown as round progresses
     const progress = 1 - state.timeLeft / ROUND_DURATION;
-    state.questionTimeMax = Math.max(5.5, QUESTION_TIME - progress * 3.5);
+    state.questionTimeMax = Math.max(5.0, QUESTION_TIME - progress * 3.0);
     state.questionTimeLeft = state.questionTimeMax;
 
     for (let lane = 0; lane < 3; lane += 1) {
@@ -1247,9 +1248,14 @@
     ctx.stroke();
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#facc15";
+    const beatTarget = state.score >= TARGET_SCORE;
+    ctx.fillStyle = beatTarget ? "#4ade80" : "#facc15";
     ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("★ GRAMMAR MASTER COMPLETE ★", WIDTH / 2, cy + 36);
+    ctx.fillText(
+      beatTarget ? "★ FINAL BOSS DEFEATED ★" : "★ GRAMMAR MASTER COMPLETE ★",
+      WIDTH / 2,
+      cy + 36
+    );
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
@@ -1261,7 +1267,7 @@
     ctx.fillText(`Correct: ${state.correctCount}   ·   Incorrect: ${state.incorrectCount}`, WIDTH / 2, cy + 154);
     ctx.fillText(`Accuracy: ${accuracy}%   ·   Time Bonus: +${Math.ceil(state.timeLeft)}`, WIDTH / 2, cy + 184);
     ctx.fillStyle = "#fbbf24";
-    ctx.fillText(`Best Score: ${state.bestScore}`, WIDTH / 2, cy + 216);
+    ctx.fillText(`Best Score: ${state.bestScore}   ·   Target: ${TARGET_SCORE}`, WIDTH / 2, cy + 216);
 
     // Play Again button
     const btnW = 210;
